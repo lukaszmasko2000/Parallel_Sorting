@@ -1,0 +1,3586 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parallel Sort Benchmark Suite — Analiza Wydajności</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #4ade80;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --purple: #a78bfa;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px 16px 48px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topbar-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--blue);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      cursor: pointer;
+    }
+
+    .badge:hover {
+      background: rgba(56, 189, 248, 0.2);
+    }
+
+    .badge-amber {
+      background: rgba(251, 191, 36, 0.12);
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .hw-strip {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.81rem;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 5px 11px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      width: fit-content;
+    }
+
+    .hw-strip:hover {
+      border-color: var(--blue);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .hw-strip .hw-cpu {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .hw-strip .hw-sep {
+      color: #475569;
+    }
+
+    .hw-strip .hw-cache {
+      color: var(--blue);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hw-strip .hw-hybrid {
+      font-size: 0.71rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(167, 139, 250, 0.14);
+      color: var(--purple);
+      border: 1px solid rgba(167, 139, 250, 0.32);
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.87rem;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .controls-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-group label {
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .dataset-nav {
+      display: inline-flex;
+      align-items: stretch;
+      gap: 4px;
+    }
+
+    select,
+    .segmented button,
+    .upload-btn,
+    .icon-btn,
+    .pill-toggle,
+    .docs-btn {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, color 0.15s, opacity 0.15s;
+    }
+
+    .icon-btn {
+      padding: 6px 10px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .icon-btn:disabled,
+    select:disabled,
+    .pill-toggle:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    select:hover:not(:disabled),
+    .upload-btn:hover,
+    .icon-btn:hover:not(:disabled),
+    .pill-toggle:hover:not(:disabled),
+    .docs-btn:hover {
+      border-color: var(--blue);
+    }
+
+    .segmented {
+      display: inline-flex;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+    }
+
+    .segmented button {
+      border: none;
+      border-radius: 0;
+      padding: 6px 11px;
+    }
+
+    .segmented button + button {
+      border-left: 1px solid var(--border-strong);
+    }
+
+    .segmented button.active,
+    .pill-toggle.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .pill-toggle {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      background: var(--surface-alt);
+    }
+
+    .pill-toggle.copied {
+      background: rgba(74, 222, 128, 0.16);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .upload-btn,
+    .docs-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-alt);
+      font-weight: 600;
+      padding: 7px 12px;
+    }
+
+    .docs-btn {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--blue);
+    }
+
+    /* Kontekstowy pasek opisu aktywnego zbioru danych */
+    .context-strip {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.08) 0%, rgba(17, 24, 39, 0.95) 45%);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--blue);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .context-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 980px;
+    }
+
+    .context-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .context-tier {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 1px 8px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      color: var(--amber);
+      border: 1px solid var(--border-strong);
+    }
+
+    .context-cmp-badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 1px 8px;
+      border-radius: 6px;
+      background: rgba(167, 139, 250, 0.14);
+      color: var(--purple);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      display: none;
+    }
+
+    .context-desc {
+      font-size: 0.84rem;
+      color: #cbd5e1;
+    }
+
+    .context-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .link-chip {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--blue);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .link-chip:hover {
+      border-color: var(--blue);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .kpi-value {
+      font-size: 1.32rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      font-size: 0.79rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .accent-green { color: var(--green); }
+    .accent-blue { color: var(--blue); }
+    .accent-amber { color: var(--amber); }
+    .accent-rose { color: var(--rose); }
+    .accent-purple { color: var(--purple); }
+
+    .charts-layout {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+
+    .full-width {
+      grid-column: 1 / -1;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-header h2 {
+      font-size: 1.02rem;
+      font-weight: 600;
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .chart-box-lg {
+      width: 100%;
+      height: 400px;
+    }
+
+    .chart-box-md {
+      width: 100%;
+      height: 365px;
+    }
+
+    .empty-chart-notice {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.86rem;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+    }
+
+    .table-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+
+    .table-controls select {
+      padding: 5px 9px;
+      font-size: 0.82rem;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-right: 2px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th,
+    td {
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+
+    #overviewTable th:nth-child(2),
+    #overviewTable td:nth-child(2) {
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    tbody tr:hover {
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .algo-btn {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 6px;
+    }
+
+    .algo-btn:hover {
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .algo-btn:hover .algo-name {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .algo-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .complexity-tag {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .mem-fit-tag {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+    }
+
+    .mem-fit-l2 {
+      background: rgba(74, 222, 128, 0.12);
+      color: var(--green);
+      border-color: rgba(74, 222, 128, 0.3);
+    }
+
+    .mem-fit-l3 {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--blue);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+
+    .mem-fit-ram {
+      background: rgba(251, 191, 36, 0.12);
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .info-icon {
+      font-size: 0.75rem;
+      color: var(--blue);
+      opacity: 0.85;
+    }
+
+    .sd-sub {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .delta-sub {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .delta-faster { color: var(--green); }
+    .delta-slower { color: var(--rose); }
+    .delta-neutral { color: var(--muted); }
+
+    .cell-best-algo {
+      color: var(--green);
+      font-weight: 600;
+      background: rgba(74, 222, 128, 0.04);
+    }
+
+    .cell-global-leader {
+      color: var(--green);
+      font-weight: 700;
+      background: rgba(74, 222, 128, 0.13);
+      box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.35);
+      border-radius: 6px;
+    }
+
+    .leader-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: rgba(74, 222, 128, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+
+    .loss-wrap {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      min-width: 96px;
+    }
+
+    .loss-bar-bg {
+      width: 96px;
+      height: 4px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .loss-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .summary-row {
+      cursor: pointer;
+    }
+
+    .summary-row.active-ds {
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    /* Slide-over Drawer (dokumentacja implementacji i danych) */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(2px);
+      z-index: 900;
+      display: none;
+    }
+
+    .drawer-backdrop.open {
+      display: block;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(680px, 100vw);
+      height: 100vh;
+      background: var(--surface);
+      border-left: 1px solid var(--border-strong);
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.22s ease-out;
+      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.55);
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-strong);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .drawer-header h2 {
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .drawer-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 20px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drawer-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .drawer-tab:hover {
+      color: var(--text);
+      background: var(--surface-alt);
+    }
+
+    .drawer-tab.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--blue);
+    }
+
+    .drawer-body {
+      padding: 18px 20px 36px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .doc-card {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .doc-card.highlighted {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .doc-card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .doc-card-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .doc-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .doc-pill {
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--surface-alt);
+      color: #cbd5e1;
+      border: 1px solid var(--border-strong);
+    }
+
+    .doc-cutoff-bar {
+      font-size: 0.77rem;
+      color: var(--amber);
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.24);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .doc-summary {
+      font-size: 0.86rem;
+      color: #e2e8f0;
+    }
+
+    .doc-list {
+      padding-left: 18px;
+      font-size: 0.83rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .doc-list strong {
+      color: #cbd5e1;
+    }
+
+    .doc-tradeoffs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 2px;
+      font-size: 0.8rem;
+    }
+
+    .tradeoff-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+    }
+
+    .mini-hw-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin-top: 4px;
+    }
+
+    .mini-hw-table th,
+    .mini-hw-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 17, 32, 0.88);
+      border: 3px dashed var(--blue);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--blue);
+      z-index: 999;
+    }
+
+    .drop-overlay.visible {
+      display: flex;
+    }
+
+    @media (max-width: 1024px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .charts-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .kpi-grid,
+      .doc-tradeoffs {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="topbar-head">
+        <div class="title-block">
+          <div class="title-row">
+            <h1>Parallel Sort Benchmark Suite</h1>
+            <span id="datasetProfileBadge" class="badge" title="Kliknij, aby otworzyć opis rozkładów danych">—</span>
+            <span id="logHintBadge" class="badge badge-amber" style="display:none;" title="Kliknij, aby przełączyć wykres główny na skalę logarytmiczną">
+              Duża rozpiętość (&gt;10×) • Włącz Log10
+            </span>
+          </div>
+          <div id="hardwareBanner" class="hw-strip" title="Kliknij, aby zobaczyć progi cache L1/L2/L3 obliczone dla tego procesora">
+            <span class="hw-cpu">Sprzęt: wykrywanie...</span>
+          </div>
+          <p id="datasetMeta" class="subtitle">Inicjalizacja danych...</p>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" id="openDocsBtn" class="docs-btn" title="Opis algorytmów, rozkładów wejściowych i sprzętu">
+            Implementacje i sprzęt
+          </button>
+
+          <label class="upload-btn" title="Przeciągnij lub wybierz plik JSON/CSV z runner.c">
+            <input type="file" id="fileInput" accept=".json,.csv" hidden>
+            <span>Wczytaj JSON / CSV</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="controls-cluster">
+          <div class="control-group">
+            <label for="datasetSelect">Zbiór danych (skrót: ← / →)</label>
+            <div class="dataset-nav">
+              <button type="button" id="prevDsBtn" class="icon-btn" title="Poprzedni zbiór (←)">◀</button>
+              <select id="datasetSelect"></select>
+              <button type="button" id="nextDsBtn" class="icon-btn" title="Następny zbiór (→)">▶</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="compareSelect">Porównaj z (Δ%)</label>
+            <select id="compareSelect" title="Wybierz zbiór odniesienia, aby zobaczyć różnicę procentową Δ% na wykresie głównym i w tabeli">
+              <option value="-1">Brak (widok pojedynczy)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="controls-cluster">
+          <div class="control-group">
+            <label>Statystyka (KPI, wykresy i tabele)</label>
+            <div class="segmented" id="statToggle">
+              <button type="button" data-stat="mean" class="active">Średnia</button>
+              <button type="button" data-stat="median">Mediana</button>
+              <button type="button" data-stat="min">Minimum</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Metryka</label>
+            <div class="segmented" id="metricToggle">
+              <button type="button" data-metric="throughput_mln_s" class="active">Przepustowość [mln/s]</button>
+              <button type="button" data-metric="time_sec">Czas wykonania</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Skala wykresu głównego</label>
+            <div class="segmented" id="scaleToggle">
+              <button type="button" data-scale="linear" class="active">Liniowa</button>
+              <button type="button" data-scale="log">Log10</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Kontekstowy opis aktualnie wybranego zbioru danych -->
+    <section class="context-strip" id="datasetContextStrip">
+      <div class="context-main">
+        <div class="context-title">
+          <span id="contextTitle">Charakterystyka zbioru danych</span>
+          <span id="contextTierBadge" class="context-tier">—</span>
+          <span id="contextCompareBadge" class="context-cmp-badge">—</span>
+        </div>
+        <p id="contextDescription" class="context-desc">—</p>
+      </div>
+      <div class="context-links">
+        <button type="button" class="link-chip" id="contextDatasetsBtn">Wszystkie rozkłady danych</button>
+        <button type="button" class="link-chip" id="contextAlgosBtn">Opis implementacji C</button>
+      </div>
+    </section>
+
+    <section class="kpi-grid">
+      <article class="kpi-card">
+        <span class="kpi-label" id="kpiFastestLabel">Najszybszy wariant (lider)</span>
+        <strong class="kpi-value accent-green" id="kpiFastest">—</strong>
+        <span class="kpi-sub" id="kpiFastestSub">—</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Szczytowa przepustowość</span>
+        <strong class="kpi-value accent-blue" id="kpiThroughput">—</strong>
+        <span class="kpi-sub" id="kpiThroughputSub">—</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Najwyższe skalowanie S(p)</span>
+        <strong class="kpi-value accent-amber" id="kpiSpeedup">—</strong>
+        <span class="kpi-sub" id="kpiSpeedupSub">—</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Ślad pamięciowy (Dane / Szczyt RAM)</span>
+        <strong class="kpi-value" id="kpiMemory">—</strong>
+        <span class="kpi-sub" id="kpiMemorySub">—</span>
+      </article>
+    </section>
+
+    <main class="charts-layout">
+      <section class="card full-width">
+        <div class="card-header">
+          <h2 id="mainChartTitle">Przepustowość według liczby wątków [mln elementów / s]</h2>
+          <div class="card-actions">
+            <span id="mainChartHint" class="hint">Kliknij algorytm w legendzie, aby ukryć serię • ★ oznacza lidera grupy</span>
+            <button type="button" id="sdBarsToggle" class="pill-toggle" title="Pokaż słupki błędu odchylenia standardowego (±SD)">
+              Wąsy ±SD
+            </button>
+            <button type="button" id="resetLegendBtn" class="pill-toggle">Pokaż wszystkie</button>
+          </div>
+        </div>
+        <div id="mainChart" class="chart-box-lg"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Krzywa przyspieszenia S(p) = T₁ / Tₚ</h2>
+          <div class="card-actions">
+            <button type="button" id="idealLineToggle" class="pill-toggle" title="Pokaż teoreczne skalowanie liniowe y = x">
+              Linia idealna (y = x)
+            </button>
+          </div>
+        </div>
+        <div id="speedupChart" class="chart-box-md"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Efektywność równoległa E(p) = S(p) / p [%]</h2>
+          <span class="hint">Progi: 100% (idealna) i 70% (dobra skalowalność)</span>
+        </div>
+        <div id="efficiencyChart" class="chart-box-md"></div>
+      </section>
+
+      <!-- Wykres: Skalowanie względem rozmiaru zbioru N (przekrój L2 -> L3 -> RAM) -->
+      <section class="card full-width" id="sizeScalingCard">
+        <div class="card-header">
+          <div>
+            <div class="title-row">
+              <h2>Skalowanie względem rozmiaru zbioru N (L2 → L3 → RAM)</h2>
+              <span id="sizeLogHintBadge" class="badge badge-amber" style="display:none;" title="Kliknij, aby przełączyć skalę wykresu rozmiaru N na Log10">
+                Duża rozpiętość • Włącz Log10
+              </span>
+            </div>
+            <span class="hint" id="sizeScalingSubtitle">Porównanie zachowania algorytmów przy wzroście liczby elementów dla wybranego rozkładu</span>
+          </div>
+          <div class="table-controls">
+            <label for="sizeProfileSelect">Rozkład:</label>
+            <select id="sizeProfileSelect"></select>
+
+            <label for="sizeThreadSelect">Wątki:</label>
+            <select id="sizeThreadSelect"></select>
+
+            <span>Skala:</span>
+            <div class="segmented" id="sizeScaleToggle">
+              <button type="button" data-sizescale="linear" class="active">Liniowa</button>
+              <button type="button" data-sizescale="log">Log10</button>
+            </div>
+          </div>
+        </div>
+        <div id="sizeScalingChart" class="chart-box-md"></div>
+        <div id="sizeScalingEmpty" class="empty-chart-notice" style="display:none;">
+          Wczytano obecnie tylko jeden rozmiar danych dla wybranego rozkładu. Wygeneruj dodatkowe rozmiary za pomocą <code>gen_datasets</code> (np. <code>50000</code>, <code>1000000</code>, <code>10000000</code>) i wczytaj zbiorczy plik <code>results.json</code> lub <code>benchmark_results.csv</code>, aby zobaczyć krzywą przejścia przez hierarchię pamięci L2 → L3 → RAM.
+        </div>
+      </section>
+
+      <section class="card full-width">
+        <div class="card-header">
+          <div>
+            <h2>Macierz wyników szczegółowych</h2>
+            <span id="tableSubtitle" class="hint">Kliknij nazwę algorytmu, aby zobaczyć opis jego implementacji • ★ oznacza optimum algorytmu</span>
+          </div>
+          <div class="table-controls">
+            <label for="tableSort">Sortuj:</label>
+            <select id="tableSort">
+              <option value="best_time">Najkrótszy czas</option>
+              <option value="best_speedup">Najlepsze skalowanie</option>
+              <option value="t1_time">Czas 1T</option>
+              <option value="name">Alfabetycznie</option>
+            </select>
+
+            <button type="button" id="copyMarkdownBtn" class="pill-toggle" title="Skopiuj aktywną tabelę w formacie GitHub-Flavored Markdown">
+              Kopiuj Markdown
+            </button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="resultsTable"></table>
+        </div>
+      </section>
+
+      <section class="card full-width" id="overviewCard" style="display:none;">
+        <div class="card-header">
+          <div>
+            <h2>Przegląd liderów dla wszystkich wczytanych zbiorów</h2>
+            <span id="overviewSubtitle" class="hint">Kliknij dowolny wiersz, aby przełączyć aktywny widok powyżej</span>
+          </div>
+        </div>
+        <div class="filter-bar" id="overviewFilterBar">
+          <div class="filter-group" id="overviewProfileFilters"></div>
+          <div class="filter-group" id="overviewTierFilters"></div>
+        </div>
+        <div class="table-wrap">
+          <table id="overviewTable"></table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Szuflada boczna: opis implementacji, zbiorów danych i sprzętu -->
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+  <aside id="docsDrawer" class="drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <h2>Dokumentacja benchmarku, sprzętu i implementacji</h2>
+      <button type="button" id="closeDocsBtn" class="icon-btn" title="Zamknij (Esc)">✕</button>
+    </div>
+    <div class="drawer-tabs">
+      <button type="button" class="drawer-tab active" data-tab="algorithms">Implementacje (6)</button>
+      <button type="button" class="drawer-tab" data-tab="datasets">Zbiory danych</button>
+      <button type="button" class="drawer-tab" data-tab="methodology">Sprzęt i metodologia</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+
+  <div id="dropOverlay" class="drop-overlay">Upuść plik results.json lub benchmark_results.csv</div>
+
+  <script>
+    const FALLBACK_CSV = `dataset,elements,file_mb,algorithm,threads,time_sec,throughput_mln_s,speedup,efficiency_pct,is_algo_best
+"01_50k_l2.bin",50000,0.19,merge,1,0.003889,12.8568,1.0000,100.00,0
+"01_50k_l2.bin",50000,0.19,merge,2,0.002901,17.2354,1.3406,67.03,1
+"01_50k_l2.bin",50000,0.19,merge,4,0.003250,15.3846,1.1966,29.92,0
+"01_50k_l2.bin",50000,0.19,merge,8,0.005062,9.8775,0.7683,9.60,0
+"01_50k_l2.bin",50000,0.19,merge,12,0.005878,8.5063,0.6616,5.51,0
+"01_50k_l2.bin",50000,0.19,quick,1,0.003608,13.8581,1.0000,100.00,0
+"01_50k_l2.bin",50000,0.19,quick,2,0.003748,13.3404,0.9626,48.13,0
+"01_50k_l2.bin",50000,0.19,quick,4,0.001838,27.2035,1.9630,49.08,0
+"01_50k_l2.bin",50000,0.19,quick,8,0.001647,30.3582,2.1906,27.38,1
+"01_50k_l2.bin",50000,0.19,quick,12,0.002202,22.7066,1.6385,13.65,0
+"01_50k_l2.bin",50000,0.19,radix,1,0.000552,90.5797,1.0000,100.00,1
+"01_50k_l2.bin",50000,0.19,radix,2,0.000753,66.4011,0.7331,36.65,0
+"01_50k_l2.bin",50000,0.19,radix,4,0.001325,37.7358,0.4166,10.42,0
+"01_50k_l2.bin",50000,0.19,radix,8,0.001866,26.7953,0.2958,3.70,0
+"01_50k_l2.bin",50000,0.19,radix,12,0.002454,20.3749,0.2249,1.87,0
+"01_50k_l2.bin",50000,0.19,bucket,1,0.001762,28.3768,1.0000,100.00,0
+"01_50k_l2.bin",50000,0.19,bucket,2,0.001250,40.0000,1.4096,70.48,1
+"01_50k_l2.bin",50000,0.19,bucket,4,0.001296,38.5802,1.3596,33.99,0
+"01_50k_l2.bin",50000,0.19,bucket,8,0.001541,32.4465,1.1434,14.29,0
+"01_50k_l2.bin",50000,0.19,bucket,12,0.002441,20.4834,0.7218,6.02,0
+"01_50k_l2.bin",50000,0.19,counting,1,0.000517,96.7118,1.0000,100.00,1
+"01_50k_l2.bin",50000,0.19,counting,2,0.000674,74.1840,0.7671,38.35,0
+"01_50k_l2.bin",50000,0.19,counting,4,0.001211,41.2882,0.4269,10.67,0
+"01_50k_l2.bin",50000,0.19,counting,8,0.001705,29.3255,0.3032,3.79,0
+"01_50k_l2.bin",50000,0.19,counting,12,0.002576,19.4099,0.2007,1.67,0
+"01_50k_l2.bin",50000,0.19,heap,1,0.003594,13.9121,1.0000,100.00,0
+"01_50k_l2.bin",50000,0.19,heap,2,0.002215,22.5734,1.6226,81.13,1
+"01_50k_l2.bin",50000,0.19,heap,4,0.002400,20.8333,1.4975,37.44,0
+"01_50k_l2.bin",50000,0.19,heap,8,0.004046,12.3579,0.8883,11.10,0
+"01_50k_l2.bin",50000,0.19,heap,12,0.004953,10.0949,0.7256,6.05,0`;
+
+    /* =========================================================================
+     * KONFIGURACJA OPISÓW IMPLEMENTACJI (zsynchronizowana z plikami .c)
+     * ========================================================================= */
+    const ALGO_META = {
+      counting: {
+        label: 'Counting Sort',
+        complexity: 'O(n + k) / 4×O(n)',
+        space: '2×N + ≤64 MB',
+        auxFactor: 3.0,
+        auxDesc: 'array + buf_a + buf_b (3×N) + macierz zliczeń (do 64 MB)',
+        color: '#4ade80',
+        parallelModel: 'Dwuścieżkowy (Direct O(n+k) / 4-pass 8-bit)',
+        cutoffs: 'MIN_PARALLEL_COUNTING = 16 384 • max_useful = N / 4096 • MAX_DIRECT_MATRIX = 64 MB',
+        summary: 'Hybrydowa implementacja z automatycznym wyborem ścieżki na podstawie rozpiętości kluczy uint32 (IEEE-754 sortable mapping): bezpośrednie zliczanie 1-przebiegowe lub 4-przebiegowy wariant 8-bitowy.',
+        details: [
+          '<strong>Ścieżka A — Direct Counting O(n + k) bez atomików:</strong> Uruchamiana, gdy rozpiętość zmapowanych kluczy <code>uint32</code> spełnia <code>range ≤ N</code> oraz macierz <code>p × range × sizeof(size_t) ≤ 64 MB</code>. Każdy wątek zlicza częstości w prywatnym wierszu macierzy, po barierze wątek 0 wyznacza sumy prefiksowe, a następnie wątki równolegle zapisują wyjście po zakresach kluczy.',
+          '<strong>Ścieżka B — 4 przebiegi 8-bitowe (L1-friendly):</strong> Fallback dla szerokiego zakresu kluczy <code>float32</code> (np. rozkład losowy na pełnym przedziale). W 4 przebiegach po 8 bitów (256 kubełków) wątki budują lokalne histogramy w cache L1 i przepisują klucze między buforami <code>buf_a</code> i <code>buf_b</code>.',
+          '<strong>Limit wątków na małych zbiorach:</strong> Dla <code>N = 50 000</code> limit <code>max_useful = N / 4096</code> ogranicza pulę do maks. 12 wątków, a narzut 5 barier warunkowych (<code>ThreadBarrier</code>) sprawia, że 1T wygrywa w L2.'
+        ],
+        pros: 'Ekstremalna szybkość na danych z ograniczonym zakresem kluczy (Ścieżka A); stabilna złożoność liniowa bez porównań.',
+        cons: 'Alokuje dwa pełne bufory uint32 (buf_a, buf_b) oprócz tablicy wejściowej (3×N RAM); wysoki narzut barier na małych tablicach.'
+      },
+      radix: {
+        label: 'Radix Sort (LSD)',
+        complexity: 'O(4 · (n + 256))',
+        space: '2×N + p·256',
+        auxFactor: 3.0,
+        auxDesc: 'array + buf_a + buf_b (3×N) + histogramy 256',
+        color: '#38bdf8',
+        parallelModel: '4 przebiegi LSD (8-bit) + bariery warunkowe',
+        cutoffs: 'MIN_PARALLEL_RADIX = 16 384 • max_useful = N / 4096 • RADIX_BITS = 8 (256 kubełków)',
+        summary: 'Pozycyjne sortowanie LSD operujące na 8-bitowych cyfrach (4 przebiegi dla 32-bitowego klucza) z naprzemiennym buforowaniem ping-pong (buf_a ↔ buf_b) i odwzorowaniem bitowym IEEE-754.',
+        details: [
+          '<strong>Mapowanie IEEE-754 (float_to_sortable_u32):</strong> Liczby ujemne mają odwracane wszystkie bity (<code>^ 0xFFFFFFFF</code>), a dodatnie sam bit znaku (<code>^ 0x80000000</code>), co gwarantuje poprawny porządek rosnący w arytmetyce bez znaku.',
+          '<strong>Fuzja ostatniego przebiegu:</strong> W przebiegu <code>pass == 3</code> wątki dekodują klucze <code>sortable_u32_to_float</code> i zapisują je bezpośrednio do docelowej tablicy <code>array</code>, eliminując jedno zbędne kopiowanie.',
+          '<strong>Przepustowość pamięci:</strong> Wymaga pełnej konwersji wejścia oraz 4 przebiegów odczytu/zapisu w RAM — przy wielu wątkach nasyca kontroler pamięci (memory-bound).'
+        ],
+        pros: 'Czas wykonania niemal całkowicie niezależny od rozkładu danych (identyczny dla losowych, odwrotnych i skośnych).',
+        cons: 'Ślad pamięciowy 3×N (array + buf_a + buf_b); na małych zbiorach L2 narzut barier wątkowych obniża wydajność względem 1T.'
+      },
+      merge: {
+        label: 'Merge Sort',
+        complexity: 'O(n log n)',
+        space: '1×N bufor',
+        auxFactor: 2.0,
+        auxDesc: 'array + buffer pomocniczy (2×N)',
+        color: '#a78bfa',
+        parallelModel: 'Sortowanie bloków + równoległe scalanie binarne',
+        cutoffs: 'INSERTION_SORT_THRESHOLD = 32 • MIN_PARALLEL_MERGE = 4096 • max_useful = N / 4096',
+        summary: 'Hybrydowy Merge Sort: każdy wątek sortuje swój podprzedział lokalnie (z odcięciem do Insertion Sort ≤ 32), po czym następuje drzewiaste scalanie par z binarnym podziałem pracy.',
+        details: [
+          '<strong>Optymalizacja liści:</strong> Podtablice o rozmiarze <code>≤ 32</code> elementów są sortowane przez Insertion Sort, co ogranicza głębokość rekurencji i poprawia trafienia w cache L1.',
+          '<strong>Równoległe scalanie (parallel_merge_to_buffer):</strong> Zamiast scalać duże bloki jednowątkowo, algorytm dzieli większy przedział na pół, wyznacza punkt podziału w drugim przez <code>lower_bound_float</code> / <code>upper_bound_float</code> i dzieli budżet wątków (<code>thread_budget</code>) między obie połówki.',
+          '<strong>Koszt synchronizacji i kopii:</strong> Na kolejnych poziomach scalania dynamicznie tworzone są wątki podzadań (<code>CreateThread</code> / <code>pthread_create</code>), a wynik każdej pary jest kopiowany z bufora roboczego z powrotem do <code>array</code> przez <code>memcpy</code>.'
+        ],
+        pros: 'Stabilny, deterministyczny czas O(n log n) niezależny od rozkładu wejściowego i duplikatów.',
+        cons: 'Wymaga bufora pomocniczego O(n) oraz cyklicznego memcpy po każdym poziomie scalania.'
+      },
+      bucket: {
+        label: 'Bucket Sort',
+        complexity: 'O(n + k)',
+        space: '1×N + O(p·k)',
+        auxFactor: 2.0,
+        auxDesc: 'array + buffer (2×N) + tablice kubełków O(p·k)',
+        color: '#fbbf24',
+        parallelModel: 'Dystrybucja do k kubełków + równoległy Introsort',
+        cutoffs: 'MIN_PARALLEL_BUCKET = 16 384 • INSERTION_THRESHOLD = 32 • k = clamp(N/16, 64, 65536)',
+        summary: '5-etapowy potok z barierami: równoległe wyznaczenie [min, max], dystrybucja do k = clamp(N/16, 64, 65536) kubełków oraz sortowanie niepustych kubełków za pomocą Introsorta.',
+        details: [
+          '<strong>Introsort wewnątrz kubełków (sort_small_or_skewed_bucket):</strong> Kubełki ≤ 32 elementów sortuje Insertion Sort; większe kubełki używają partycjonowania Hoare’a z medianą z trzech oraz zabezpieczeniem Heap Sort po przekroczeniu głębokości <code>2·⌊log₂ n⌋</code>.',
+          '<strong>Redukcja narzutów synchronizacji:</strong> Wątki otrzymują ciągłe zakresy kubełków (<code>bucket_start..bucket_end</code>), dzięki czemu po posortowaniu swojej puli wykonują jedno zbiorcze <code>memcpy</code> z powrotem do <code>array</code>.',
+          '<strong>Wrażliwość na rozkład:</strong> Przy rozkładzie jednostajnym kubełki mają po ~16 elementów i sortują się w cache L1; przy rozkładzie skośnym (skew) większość danych trafia do kilku kubełków (nierównomierne obciążenie wątków).'
+        ],
+        pros: 'Bardzo wysoka przepustowość przy rozkładzie jednostajnym; odporność pesymistyczna O(n log n) wewnątrz kubełków dzięki Introsortowi.',
+        cons: 'Silny spadek efektywności E(p) przy rozkładzie skośnym lub skupionym (load imbalance między wątkami).'
+      },
+      quick: {
+        label: 'Quick Sort (Introsort)',
+        complexity: 'O(n log n)',
+        space: 'O(log n) in-place',
+        auxFactor: 1.0,
+        auxDesc: 'Brak bufora pomocniczego — pełna praca w miejscu (1×N)',
+        color: '#f472b6',
+        parallelModel: 'In-place Hoare + proporcjonalny budżet wątków',
+        cutoffs: 'INSERTION_SORT_THRESHOLD = 32 • MIN_PARALLEL_ELEMENTS = 4096 • depth_limit = 2·⌊log₂ n⌋',
+        summary: 'Sortowanie w miejscu (in-place) z partycjonowaniem Hoare’a (mediana z trzech), eliminacją rekurencji ogonowej, zabezpieczeniem Heap Sort oraz odcięciem do Insertion Sort.',
+        details: [
+          '<strong>Minimalny ślad pamięciowy (1×N):</strong> Jako jedyny algorytm w zestawie nie alokuje pomocniczej tablicy <code>O(N)</code> — operuje bezpośrednio na <code>array</code>, maksymalizując wykorzystanie cache L1/L2/L3 i przepustowości RAM.',
+          '<strong>Proporcjonalny podział wątków:</strong> Po partycjonowaniu budżet wątków jest dzielony proporcjonalnie do rozmiaru podtablic (<code>left_threads ≈ (left_count / count) · thread_budget</code>), a nowy wątek powstaje tylko powyżej progu 4096 elementów.',
+          '<strong>Gwarancja O(n log n):</strong> Przy wyczerpaniu limitu głębokości rekurencji (<code>depth_limit == 0</code>) automatycznie przełącza podprzedział na <code>heap_sort_range</code>.'
+        ],
+        pros: 'Najmniejsze zużycie pamięci (in-place); świetna lokalność w cache L1/L2; bardzo konkurencyjny czas przy dużej liczbie wątków.',
+        cons: 'Pierwsze partycje wykonują się sekwencyjnie (ograniczenie Amdahla na starcie); wrażliwość na dużą liczbę identycznych kluczy.'
+      },
+      heap: {
+        label: 'Heap Sort',
+        complexity: 'O(n log n)',
+        space: 'O(1) kopiec / 1×N merge',
+        auxFactor: 2.0,
+        auxDesc: 'Kopce in-place + buffer (2×N) w fazie równoległego scalania',
+        color: '#fb7185',
+        parallelModel: 'Niezależne kopce Floyda + równoległe scalanie binarne',
+        cutoffs: 'MIN_PARALLEL_HEAP = 4096 • max_useful = N / 4096',
+        summary: 'Podział tablicy na p rozłącznych bloków, równoległe sortowanie kopcowe każdego bloku w miejscu (algorytm Floyda), a następnie drzewiaste równoległe scalanie posortowanych bloków.',
+        details: [
+          '<strong>Efekt superliniowy S(p) &gt; p:</strong> W wariancie 1T kopiec rozciąga się na całą tablicę w RAM, generując chybienia cache przy skokach <code>2i + 1</code>. Podział na <code>p</code> mniejszych podkopców sprawia, że każdy z nich lepiej mieści się w cache L2/L3 rdzenia.',
+          '<strong>Brak synchronizacji w fazie głównej:</strong> Każdy wątek sortuje swój wycinek pamięci całkowicie niezależnie, bez barier aż do zakończenia fazy kopcowania.',
+          '<strong>Wspólny silnik scalania:</strong> Po fazie kopcowania posortowane bloki są łączone tym samym równoległym scalaniem binarnym (<code>parallel_merge_to_buffer</code>) co w Merge Sorcie.'
+        ],
+        pros: 'Często osiąga skalowanie superliniowe S(p) > p; ścisła gwarancja pesymistyczna O(n log n) bez rekurencji.',
+        cons: 'Nielokalne odwołania do pamięci podczas przesiewania kopca (sift_down) spowalniają bazowy wariant jednowątkowy.'
+      }
+    };
+
+    /* =========================================================================
+     * OPISY PROFILI ZBIORÓW DANYCH (zsynchronizowane z gen_datasets.c)
+     * ========================================================================= */
+    const DATASET_PROFILES = {
+      random: {
+        key: 'random',
+        title: '01 • Rozkład jednostajny [0, 100 000] (Uniform Random)',
+        shortLabel: 'Rozkład losowy',
+        summary: 'Wartości float32 wygenerowane deterministycznym PRNG xorshift64* z rozkładu jednostajnego na przedziale [0, 100 000] — bazowy punkt odniesienia bez ukrytej struktury.',
+        impact: 'Wszystkie kubełki w Bucket Sort mają zbliżoną liczność (~16 elementów), Quick Sort uzyskuje zrównoważone podziały, a predyktor rozgałęzień CPU pracuje przy wysokiej entropii.'
+      },
+      sorted: {
+        key: 'sorted',
+        title: '02 • Dane już posortowane rosnąco [0, 100 000)',
+        shortLabel: 'Posortowany',
+        summary: 'Ciąg arytmetyczny i · (100 000 / N) uporządkowany w 100% rosnąco przed uruchomieniem sortowania.',
+        impact: 'Weryfikuje narzut wariantów adaptacyjnych oraz odporność Quick Sorta na wybór pivota (mediana z trzech zapobiega degradacji do O(n²)), podczas gdy Radix i Counting wykonują stałą pracę.'
+      },
+      nearly: {
+        key: 'nearly',
+        title: '03 • Dane prawie posortowane (1% losowych zamian)',
+        shortLabel: 'Prawie posortowany',
+        summary: 'Ciąg rosnący [0, 100 000) poddany N / 100 (1%) losowym zamianom par indeksów (i, j) w obrębie całej tablicy.',
+        impact: 'Większość podciągów pozostaje monotoniczna (szybkie ścieżki w Insertion Sort i niskie zużycie bufora scalania), ale globalne zamiany wymuszają pełną pracę faz scalania.'
+      },
+      reverse: {
+        key: 'reverse',
+        title: '04 • Dane posortowane malejąco (Reverse Sorted)',
+        shortLabel: 'Odwrotny',
+        summary: 'Ciąg (N − 1 − i) · step ułożony w porządku dokładnie odwrotnym do docelowego.',
+        impact: 'Maksymalna liczba przestawień dla algorytmów porównaniowych; testuje partycjonowanie Hoare’a z medianą z trzech oraz sekwencyjne wzorce zapisu w Radix/Counting Sort.'
+      },
+      duplicates: {
+        key: 'duplicates',
+        title: '05 • Dużo duplikatów (16 unikalnych wartości)',
+        shortLabel: 'Wiele duplikatów',
+        summary: 'Wszystkie N elementów losowane jest zaledwie z 16-elementowej palety wartości (k · 125 + 0.5 dla k = 0..15).',
+        impact: 'W Bucket Sorcie i Quick Sorcie powoduje silną kumulację identycznych kluczy w tych samych kubełkach/partycjach. W Counting Sorcie rozpiętość wykładników IEEE-754 między 0.5f a 1875.5f (~99,25 mln w uint32) kieruje wykonanie do 4-przebiegowej Ścieżki B.'
+      },
+      skewed: {
+        key: 'skewed',
+        title: '06 • Rozkład skośny / skupiony (95% w [0, 1], 5% w [1, 1M])',
+        shortLabel: 'Rozkład skośny',
+        summary: 'Silnie asymetryczny rozkład dwuzakresowy: 95% elementów leży w [0, 1], a pozostałe 5% rozciąga zakres aż do 1 000 000.',
+        impact: 'Kluczowy test obciążeniowy dla Bucket Sorta: ponieważ kubełki dzielą [min, max] równomiernie, ok. 95% danych wpada do pierwszego kubełka, powodując silny nierównomierny podział pracy (spadek E(p)).'
+      },
+      neg: {
+        key: 'neg',
+        title: '07 • Ujemne i dodatnie [-1 000 000, +1 000 000]',
+        shortLabel: 'Ujemne i dodatnie',
+        summary: 'Rozkład jednostajny symetryczny względem zera na przedziale [-1 000 000, +1 000 000] (po ~50% liczb ujemnych i dodatnich).',
+        impact: 'Testuje poprawność i koszt mapowania bitowego znaku IEEE-754 (float_to_sortable_u32: odwracanie wszystkich bitów dla ujemnych vs samego bitu znaku dla dodatnich) w Radix i Counting Sort.'
+      }
+    };
+
+    const FALLBACK_COLORS = ['#38bdf8', '#4ade80', '#fbbf24', '#a78bfa', '#f472b6', '#fb7185'];
+
+    function algoInfo(algo, idx = 0) {
+      return ALGO_META[algo] || {
+        label: algo,
+        complexity: '',
+        space: '',
+        auxFactor: 2.0,
+        auxDesc: 'Brak szczegółowych danych o alokacji',
+        color: FALLBACK_COLORS[idx % FALLBACK_COLORS.length],
+        parallelModel: 'Wielowątkowy',
+        cutoffs: 'Brak danych o progach',
+        summary: 'Brak szczegółowego opisu dla tego algorytmu w konfiguracji.',
+        details: [],
+        pros: '—',
+        cons: '—'
+      };
+    }
+
+    function formatElementsShort(n) {
+      if (n >= 1e6) return `${(n / 1e6).toFixed(n % 1e6 === 0 ? 0 : 2)}M`;
+      if (n >= 1e3) return `${(n / 1e3).toFixed(0)}k`;
+      return String(n);
+    }
+
+    function formatBytesMb(mb) {
+      if (mb < 1) return `${(mb * 1024).toFixed(0)} KB`;
+      if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
+      return `${mb.toFixed(2)} MB`;
+    }
+
+    function formatKbSmart(kb) {
+      if (!kb || kb <= 0) return 'n/d';
+      if (kb >= 1024) {
+        const mb = kb / 1024;
+        return Number.isInteger(mb) ? `${mb} MB` : `${mb.toFixed(2)} MB`;
+      }
+      return `${kb} KB`;
+    }
+
+    /* =========================================================================
+     * SPRZĘTOWA KLASYFIKACJA HIERARCHII CACHE (L2 / L3 / RAM)
+     * ========================================================================= */
+    function getEffectiveCacheThresholds() {
+      const sys = state.systemInfo;
+      if (sys && (sys.l2_kb > 0 || sys.l3_kb > 0)) {
+        return {
+          isDetected: true,
+          l1dBytes: (sys.l1d_kb > 0 ? sys.l1d_kb : 32) * 1024,
+          l2Bytes: (sys.l2_kb > 0 ? sys.l2_kb : 512) * 1024,
+          l3Bytes: (sys.l3_kb > 0 ? sys.l3_kb : 12288) * 1024
+        };
+      }
+      return {
+        isDetected: false,
+        l1dBytes: 32 * 1024,
+        l2Bytes: 512 * 1024,
+        l3Bytes: 12 * 1024 * 1024
+      };
+    }
+
+    function classifyFootprintBytes(workingBytes) {
+      const { l2Bytes, l3Bytes } = getEffectiveCacheThresholds();
+      const l2Limit = l2Bytes * 0.90;
+      const l3Limit = l3Bytes * 0.90;
+
+      if (workingBytes <= l2Limit) {
+        return {
+          tierKey: 'l2',
+          shortTier: 'Cache L2',
+          detail: `Cache L2 (≤ ${formatKbSmart(Math.round(l2Bytes / 1024))}/rdzeń)`
+        };
+      }
+      if (workingBytes <= l3Limit) {
+        return {
+          tierKey: 'l3',
+          shortTier: 'Cache L3',
+          detail: `Cache L3 (≤ ${formatKbSmart(Math.round(l3Bytes / 1024))})`
+        };
+      }
+      return {
+        tierKey: 'ram',
+        shortTier: 'RAM',
+        detail: `Pamięć RAM (> ${formatKbSmart(Math.round(l3Bytes / 1024))} L3)`
+      };
+    }
+
+    function detectDatasetProfile(name, elements, algoKey = null) {
+      const baseName = name.split(/[/\\]/).pop().toLowerCase();
+      let profile = DATASET_PROFILES.random;
+      if (baseName.includes('nearly')) profile = DATASET_PROFILES.nearly;
+      else if (baseName.includes('sorted')) profile = DATASET_PROFILES.sorted;
+      else if (baseName.includes('rev')) profile = DATASET_PROFILES.reverse;
+      else if (baseName.includes('dup')) profile = DATASET_PROFILES.duplicates;
+      else if (baseName.includes('skw') || baseName.includes('skew')) profile = DATASET_PROFILES.skewed;
+      else if (baseName.includes('neg')) profile = DATASET_PROFILES.neg;
+
+      const mult = algoKey ? (algoInfo(algoKey).auxFactor || 2.0) : 1.0;
+      const workingBytes = elements * 4 * mult;
+      const fit = classifyFootprintBytes(workingBytes);
+
+      return {
+        profile,
+        tierKey: fit.tierKey,
+        shortTier: fit.shortTier,
+        memoryTier: `${fit.shortTier} (${formatBytesMb(workingBytes / (1024 * 1024))})`,
+        detail: fit.detail,
+        workingMb: workingBytes / (1024 * 1024)
+      };
+    }
+
+    function formatTimeParts(sec) {
+      if (sec < 1e-3) return { scale: 1e6, unit: 'µs', decimals: 1 };
+      if (sec < 1) return { scale: 1e3, unit: 'ms', decimals: 2 };
+      return { scale: 1, unit: 's', decimals: 3 };
+    }
+
+    function formatSmartTime(sec) {
+      const { scale, unit, decimals } = formatTimeParts(sec);
+      return `${(sec * scale).toFixed(decimals)} ${unit}`;
+    }
+
+    function formatTimeWithSd(sec, sdSec) {
+      const { scale, unit, decimals } = formatTimeParts(sec);
+      const valStr = `${(sec * scale).toFixed(decimals)} ${unit}`;
+      const sdStr = sdSec > 0 ? `±${(sdSec * scale).toFixed(decimals)} ${unit}` : '';
+      return { valStr, sdStr };
+    }
+
+    function formatThroughputLabel(val) {
+      if (val < 1) return val.toFixed(2);
+      if (val < 10) return val.toFixed(1);
+      return val.toFixed(0);
+    }
+
+    function normalizeJsonPayload(payload) {
+      const list = Array.isArray(payload) ? payload : (payload.benchmarks || []);
+      const sys = (!Array.isArray(payload) && payload && typeof payload.system === 'object' && payload.system !== null)
+        ? {
+            cpu_model: payload.system.cpu_model || null,
+            physical_cores: Number(payload.system.physical_cores || 0),
+            logical_threads: Number(payload.system.logical_threads || 0),
+            is_hybrid: Boolean(payload.system.is_hybrid),
+            l1d_kb: Number(payload.system.l1d_kb || 0),
+            l2_kb: Number(payload.system.l2_kb || 0),
+            l2_total_kb: Number(payload.system.l2_total_kb || 0),
+            l3_kb: Number(payload.system.l3_kb || 0)
+          }
+        : null;
+
+      const benchmarks = list.map((ds) => ({
+        dataset: ds.dataset,
+        elements: Number(ds.elements),
+        file_mb: Number(ds.file_mb),
+        requested_repeats: Number(ds.requested_repeats || 1),
+        results: ds.results.map((algo) => ({
+          algorithm: algo.algorithm,
+          best_time_sec: Number(algo.best_time_sec),
+          best_std_dev_sec: Number(algo.best_std_dev_sec || 0),
+          best_speedup: Number(algo.best_speedup),
+          max_throughput_mln_s: Number(algo.max_throughput_mln_s),
+          runs: algo.runs
+            .map((r) => ({
+              threads: Number(r.threads),
+              runs_count: Number(r.runs_count || 1),
+              time_sec: Number(r.time_sec),
+              std_dev_sec: Number(r.std_dev_sec || 0),
+              min_time_sec: Number(r.min_time_sec || r.time_sec),
+              median_time_sec: Number(r.median_time_sec || r.time_sec),
+              throughput_mln_s: Number(r.throughput_mln_s),
+              speedup: Number(r.speedup),
+              efficiency_pct: Number(r.efficiency_pct)
+            }))
+            .sort((a, b) => a.threads - b.threads)
+        }))
+      }));
+
+      return { benchmarks, system: sys };
+    }
+
+    /* Bezpieczny parser linii CSV respektujący cudzysłowy RFC-4180 */
+    function parseCsvLine(line) {
+      const cols = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          cols.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      cols.push(current.trim());
+      return cols;
+    }
+
+    function parseCsvBenchmarks(csvText) {
+      const lines = csvText.trim().split(/\r?\n/);
+      if (lines.length < 2) throw new Error('Plik CSV jest pusty.');
+
+      const headers = parseCsvLine(lines[0]);
+      const hasExtendedCols = headers.includes('runs_count');
+
+      const dsMap = new Map();
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        const cols = parseCsvLine(line);
+        const dataset = cols[0];
+        const elements = Number(cols[1]);
+        const fileMb = Number(cols[2]);
+        const algorithm = cols[3];
+        const threads = Number(cols[4]);
+
+        let runsCount = 1, timeSec = 0, stdDev = 0, minTime = 0, medTime = 0, thr = 0, speedup = 0, eff = 0;
+
+        if (hasExtendedCols) {
+          runsCount = Number(cols[5]);
+          timeSec = Number(cols[6]);
+          stdDev = Number(cols[7]);
+          minTime = Number(cols[8]);
+          medTime = Number(cols[9]);
+          thr = Number(cols[10]);
+          speedup = Number(cols[11]);
+          eff = Number(cols[12]);
+        } else {
+          timeSec = Number(cols[5]);
+          minTime = timeSec;
+          medTime = timeSec;
+          thr = Number(cols[6]);
+          speedup = Number(cols[7]);
+          eff = Number(cols[8]);
+        }
+
+        if (!dsMap.has(dataset)) {
+          dsMap.set(dataset, {
+            dataset,
+            elements,
+            file_mb: fileMb,
+            requested_repeats: runsCount,
+            algoMap: new Map()
+          });
+        }
+
+        const dsEntry = dsMap.get(dataset);
+        if (runsCount > dsEntry.requested_repeats) dsEntry.requested_repeats = runsCount;
+
+        if (!dsEntry.algoMap.has(algorithm)) {
+          dsEntry.algoMap.set(algorithm, {
+            algorithm,
+            best_time_sec: Infinity,
+            best_std_dev_sec: 0,
+            best_speedup: 0,
+            max_throughput_mln_s: 0,
+            runs: []
+          });
+        }
+
+        const algoEntry = dsEntry.algoMap.get(algorithm);
+        algoEntry.runs.push({
+          threads,
+          runs_count: runsCount,
+          time_sec: timeSec,
+          std_dev_sec: stdDev,
+          min_time_sec: minTime,
+          median_time_sec: medTime,
+          throughput_mln_s: thr,
+          speedup,
+          efficiency_pct: eff
+        });
+
+        if (timeSec < algoEntry.best_time_sec) {
+          algoEntry.best_time_sec = timeSec;
+          algoEntry.best_std_dev_sec = stdDev;
+          algoEntry.best_speedup = speedup;
+          algoEntry.max_throughput_mln_s = thr;
+        }
+      }
+
+      const benchmarks = Array.from(dsMap.values()).map((ds) => ({
+        dataset: ds.dataset,
+        elements: ds.elements,
+        file_mb: ds.file_mb,
+        requested_repeats: ds.requested_repeats,
+        results: Array.from(ds.algoMap.values()).map((a) => ({
+          ...a,
+          runs: a.runs.sort((r1, r2) => r1.threads - r2.threads)
+        }))
+      }));
+
+      return { benchmarks, system: null };
+    }
+
+    const state = {
+      benchmarks: [],
+      systemInfo: null,
+      currentIndex: 0,
+      compareIndex: -1,
+      metric: 'throughput_mln_s',
+      scale: 'linear',
+      sizeScale: 'linear',
+      tableSort: 'best_time',
+      tableStat: 'mean',
+      showIdealSpeedup: false,
+      showSdBars: true,
+      sizeProfile: 'random',
+      sizeThreads: 'best',
+      overviewProfileFilter: 'all',
+      overviewTierFilter: 'all',
+      drawerTab: 'algorithms',
+      highlightedDocKey: null
+    };
+
+    /* =========================================================================
+     * SPÓJNE FUNKCJE STATYSTYCZNE (mean / median / min) DLA KPI, WYKRESÓW I TABEL
+     * ========================================================================= */
+    function getRunStatTime(run, stat = state.tableStat) {
+      if (stat === 'median') return run.median_time_sec;
+      if (stat === 'min') return run.min_time_sec;
+      return run.time_sec;
+    }
+
+    function getRunStatThroughput(ds, run, stat = state.tableStat) {
+      if (stat === 'mean') return run.throughput_mln_s;
+      const t = getRunStatTime(run, stat);
+      return t > 0 ? ds.elements / (t * 1e6) : 0;
+    }
+
+    function getRunStatSpeedup(algo, run, stat = state.tableStat) {
+      if (stat === 'mean') return run.speedup;
+      const baseRun = algo.runs.find((r) => r.threads === 1) || algo.runs[0];
+      const baseTime = getRunStatTime(baseRun, stat);
+      const curTime = getRunStatTime(run, stat);
+      return curTime > 0 ? baseTime / curTime : 1;
+    }
+
+    function getRunStatEfficiency(algo, run, stat = state.tableStat) {
+      if (stat === 'mean') return run.efficiency_pct;
+      const sp = getRunStatSpeedup(algo, run, stat);
+      return run.threads > 0 ? (sp / run.threads) * 100 : 100;
+    }
+
+    function getAlgoBestStat(algo, stat = state.tableStat) {
+      let bestRun = algo.runs[0];
+      let bestVal = getRunStatTime(bestRun, stat);
+      for (const r of algo.runs) {
+        const v = getRunStatTime(r, stat);
+        if (v < bestVal) {
+          bestVal = v;
+          bestRun = r;
+        }
+      }
+      return { bestRun, bestVal };
+    }
+
+    function getAlgoMaxSpeedupStat(algo, stat = state.tableStat) {
+      let maxSp = 0;
+      for (const r of algo.runs) {
+        const sp = getRunStatSpeedup(algo, r, stat);
+        if (sp > maxSp) maxSp = sp;
+      }
+      return maxSp;
+    }
+
+    /* =========================================================================
+     * INICJALIZACJA WYKRESÓW I ZACHOWANIE STANU LEGENDY
+     * ========================================================================= */
+    const mainChart = echarts.init(document.getElementById('mainChart'));
+    const speedupChart = echarts.init(document.getElementById('speedupChart'));
+    const efficiencyChart = echarts.init(document.getElementById('efficiencyChart'));
+    const sizeScalingChart = echarts.init(document.getElementById('sizeScalingChart'));
+
+    const legendSelection = {
+      main: {},
+      speedup: {},
+      efficiency: {},
+      size: {}
+    };
+
+    mainChart.on('legendselectchanged', (params) => {
+      legendSelection.main = { ...(params.selected || {}) };
+      if (state.benchmarks[state.currentIndex]) {
+        renderCharts(state.benchmarks[state.currentIndex]);
+      }
+    });
+
+    speedupChart.on('legendselectchanged', (params) => {
+      legendSelection.speedup = { ...(params.selected || {}) };
+    });
+
+    efficiencyChart.on('legendselectchanged', (params) => {
+      legendSelection.efficiency = { ...(params.selected || {}) };
+    });
+
+    sizeScalingChart.on('legendselectchanged', (params) => {
+      legendSelection.size = { ...(params.selected || {}) };
+    });
+
+    window.addEventListener('resize', () => {
+      mainChart.resize();
+      speedupChart.resize();
+      efficiencyChart.resize();
+      sizeScalingChart.resize();
+    });
+
+    /* =========================================================================
+     * SYNCHRONIZACJA STANU Z HASH URL (#ds=...&scale=...&metric=...)
+     * ========================================================================= */
+    function syncStateToHash() {
+      const ds = state.benchmarks[state.currentIndex];
+      const params = new URLSearchParams();
+      if (ds) params.set('ds', ds.dataset);
+      if (state.compareIndex >= 0 && state.benchmarks[state.compareIndex]) {
+        params.set('cmp', state.benchmarks[state.compareIndex].dataset);
+      }
+      if (state.scale !== 'linear') params.set('scale', state.scale);
+      if (state.sizeScale !== 'linear') params.set('sizescale', state.sizeScale);
+      if (state.metric !== 'throughput_mln_s') params.set('metric', state.metric);
+      if (state.tableStat !== 'mean') params.set('stat', state.tableStat);
+      if (state.tableSort !== 'best_time') params.set('sort', state.tableSort);
+      if (state.showIdealSpeedup) params.set('ideal', '1');
+      if (!state.showSdBars) params.set('sd', '0');
+
+      const hashStr = params.toString();
+      try {
+        history.replaceState(null, '', hashStr ? `#${hashStr}` : window.location.pathname + window.location.search);
+      } catch (_) {}
+    }
+
+    function applyStateFromHash() {
+      const raw = window.location.hash.replace(/^#/, '');
+      if (!raw) return;
+      const params = new URLSearchParams(raw);
+
+      if (params.has('ds')) {
+        const target = params.get('ds');
+        const foundIdx = state.benchmarks.findIndex((b) => b.dataset === target || String(state.benchmarks.indexOf(b)) === target);
+        if (foundIdx >= 0) state.currentIndex = foundIdx;
+      }
+      if (params.has('cmp')) {
+        const cmpTarget = params.get('cmp');
+        const cmpIdx = state.benchmarks.findIndex((b) => b.dataset === cmpTarget);
+        state.compareIndex = (cmpIdx >= 0 && cmpIdx !== state.currentIndex) ? cmpIdx : -1;
+      }
+      if (params.get('scale') === 'log' || params.get('scale') === 'linear') {
+        state.scale = params.get('scale');
+      }
+      if (params.get('sizescale') === 'log' || params.get('sizescale') === 'linear') {
+        state.sizeScale = params.get('sizescale');
+      }
+      if (params.get('metric') === 'time_sec' || params.get('metric') === 'throughput_mln_s') {
+        state.metric = params.get('metric');
+      }
+      if (['mean', 'median', 'min'].includes(params.get('stat'))) {
+        state.tableStat = params.get('stat');
+      }
+      if (['best_time', 'best_speedup', 't1_time', 'name'].includes(params.get('sort'))) {
+        state.tableSort = params.get('sort');
+      }
+      if (params.has('ideal')) {
+        state.showIdealSpeedup = params.get('ideal') === '1';
+      }
+      if (params.has('sd')) {
+        state.showSdBars = params.get('sd') !== '0';
+      }
+    }
+
+    function syncControlUiFromState() {
+      document.querySelectorAll('#scaleToggle button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.scale === state.scale);
+      });
+      document.querySelectorAll('#sizeScaleToggle button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.sizescale === state.sizeScale);
+      });
+      document.querySelectorAll('#metricToggle button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.metric === state.metric);
+      });
+      document.querySelectorAll('#statToggle button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.stat === state.tableStat);
+      });
+      document.getElementById('tableSort').value = state.tableSort;
+      document.getElementById('idealLineToggle').classList.toggle('active', state.showIdealSpeedup);
+      document.getElementById('sdBarsToggle').classList.toggle('active', state.showSdBars);
+    }
+
+    /* =========================================================================
+     * GRUPOWANIE LISTY PORÓWNANIA ZBIORÓW (TEN SAM ROZMIAR VS INNY ROZMIAR)
+     * ========================================================================= */
+    function populateCompareSelect() {
+      const cmpSel = document.getElementById('compareSelect');
+      const curDs = state.benchmarks[state.currentIndex];
+
+      if (!curDs || state.benchmarks.length <= 1) {
+        state.compareIndex = -1;
+        cmpSel.innerHTML = `<option value="-1">Brak (widok pojedynczy)</option>`;
+        cmpSel.disabled = true;
+        return;
+      }
+
+      if (state.compareIndex === state.currentIndex || state.compareIndex >= state.benchmarks.length) {
+        state.compareIndex = -1;
+      }
+
+      cmpSel.disabled = false;
+      const sameSize = [];
+      const diffSize = [];
+
+      state.benchmarks.forEach((b, idx) => {
+        if (idx === state.currentIndex) return;
+        const { profile } = detectDatasetProfile(b.dataset, b.elements);
+        const label = `${b.dataset} — ${profile.shortLabel} (${formatElementsShort(b.elements)})`;
+        const optHtml = `<option value="${idx}">${label}</option>`;
+        if (b.elements === curDs.elements) {
+          sameSize.push(optHtml);
+        } else {
+          diffSize.push(optHtml);
+        }
+      });
+
+      let html = `<option value="-1">Brak (widok pojedynczy)</option>`;
+      if (sameSize.length) {
+        html += `<optgroup label="Ten sam rozmiar (${formatElementsShort(curDs.elements)}) — czas i mln/s">${sameSize.join('')}</optgroup>`;
+      }
+      if (diffSize.length) {
+        html += `<optgroup label="Inny rozmiar — porównanie przepustowości [mln/s]">${diffSize.join('')}</optgroup>`;
+      }
+
+      cmpSel.innerHTML = html;
+      cmpSel.value = String(state.compareIndex);
+    }
+
+    /* =========================================================================
+     * RENDEROWANIE PASKA SPRZĘTOWEGO (CPU MODEL + CACHE L1/L2/L3)
+     * ========================================================================= */
+    function renderHardwareBanner() {
+      const banner = document.getElementById('hardwareBanner');
+      const sys = state.systemInfo;
+
+      if (sys && sys.cpu_model) {
+        const coresTxt = (sys.physical_cores > 0 && sys.physical_cores !== sys.logical_threads)
+          ? `${sys.physical_cores}R / ${sys.logical_threads}W`
+          : `${sys.logical_threads}W`;
+        const hybridTag = sys.is_hybrid ? `<span class="hw-hybrid">Hybrydowy P/E</span>` : '';
+        const cacheTxt = `L1d ${formatKbSmart(sys.l1d_kb)} • L2 ${formatKbSmart(sys.l2_kb)}/rdzeń • L3 ${formatKbSmart(sys.l3_kb)}`;
+
+        banner.innerHTML = `
+          <span class="hw-cpu">CPU: ${sys.cpu_model}</span>
+          ${hybridTag}
+          <span class="hw-sep">|</span>
+          <span>${coresTxt}</span>
+          <span class="hw-sep">|</span>
+          <span class="hw-cache">${cacheTxt}</span>
+        `;
+      } else {
+        banner.innerHTML = `
+          <span style="color:var(--muted);">Sprzęt: progi referencyjne (L2 ≤ 512 KB, L3 ≤ 12 MB) — wczytaj <code>results.json</code> z <code>runner.c</code>, aby wyświetlić model CPU i dokładny cache</span>
+        `;
+      }
+      banner.onclick = () => openDocsDrawer('methodology');
+    }
+
+    /* =========================================================================
+     * RENDEROWANIE SZUFLADY DOKUMENTACJI (Implementacje / Dane / Sprzęt)
+     * ========================================================================= */
+    function renderDrawerContent() {
+      const body = document.getElementById('drawerBody');
+      document.querySelectorAll('.drawer-tab').forEach((t) => {
+        t.classList.toggle('active', t.dataset.tab === state.drawerTab);
+      });
+
+      if (state.drawerTab === 'algorithms') {
+        const keys = Object.keys(ALGO_META);
+        body.innerHTML = keys.map((key) => {
+          const a = ALGO_META[key];
+          const hl = state.highlightedDocKey === key ? ' highlighted' : '';
+          const bullets = a.details.map((d) => `<li>${d}</li>`).join('');
+          return `
+            <article class="doc-card${hl}" id="doc-algo-${key}">
+              <div class="doc-card-head">
+                <span class="doc-card-title">
+                  <span class="algo-dot" style="background:${a.color};"></span>
+                  <span>${a.label}</span>
+                </span>
+                <div class="doc-badges">
+                  <span class="doc-pill">Czas: ${a.complexity}</span>
+                  <span class="doc-pill">Pamięć: ${a.space}</span>
+                  <span class="doc-pill">${a.parallelModel}</span>
+                </div>
+              </div>
+              <div class="doc-cutoff-bar">${a.cutoffs}</div>
+              <p class="doc-summary">${a.summary}</p>
+              <ul class="doc-list">${bullets}</ul>
+              <div class="doc-tradeoffs">
+                <div class="tradeoff-box"><strong class="accent-green">Mocne strony:</strong> ${a.pros}</div>
+                <div class="tradeoff-box"><strong class="accent-rose">Ograniczenia:</strong> ${a.cons}</div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      } else if (state.drawerTab === 'datasets') {
+        const profiles = Object.values(DATASET_PROFILES);
+        const thresh = getEffectiveCacheThresholds();
+        const l2Lbl = formatKbSmart(Math.round(thresh.l2Bytes / 1024));
+        const l3Lbl = formatKbSmart(Math.round(thresh.l3Bytes / 1024));
+
+        body.innerHTML = `
+          <article class="doc-card">
+            <div class="doc-card-head">
+              <span class="doc-card-title">Format plików binarnych (gen_datasets.c) i hierarchia pamięci</span>
+              <span class="doc-pill">Nagłówek UFLTBIN1 (16 B)</span>
+            </div>
+            <p class="doc-summary">Generator <code>gen_datasets.c</code> tworzy 7 kategorii zbiorów w katalogu <code>backup/</code> jako pliki binarne z 16-bajtowym nagłówkiem <code>FloatBinHeader</code> (<code>magic = 0x314E4942544C4655ULL</code> + <code>uint64_t count</code>) oraz tablicą <code>N × float32</code>. Rzeczywisty ślad pamięciowy zależy od algorytmu: Quick Sort pracuje in-place (1×N), Merge/Bucket/Heap alokują 1 bufor (2×N), a Radix/Counting dwa bufory <code>uint32</code> (3×N).</p>
+            <ul class="doc-list">
+              <li><strong>Cache L2 (próg ${l2Lbl}/rdzeń):</strong> Cały zbiór roboczy mieści się w prywatnym cache L2 rdzenia. Czas sortowania wynosi ułamki milisekundy, więc narzut barier wątkowych często przewyższa zysk z równoległości.</li>
+              <li><strong>Cache L3 (próg ${l3Lbl}):</strong> Dane wykraczają poza L2, ale mieszczą się we współdzielonym cache L3 pakietu CPU. Widać wyraźny skok przyspieszenia S(p), a podział danych na wątki zmniejsza presję na linie cache.</li>
+              <li><strong>Pamięć RAM (&gt; ${l3Lbl}):</strong> Dane i bufory wykraczają poza cache procesora. Algorytmy in-place lub o minimalnej liczbie przebiegów osiągają szczyt przepustowości kontrolera pamięci.</li>
+            </ul>
+          </article>
+          ${profiles.map((p) => {
+            const hl = state.highlightedDocKey === p.key ? ' highlighted' : '';
+            return `
+              <article class="doc-card${hl}" id="doc-ds-${p.key}">
+                <div class="doc-card-head">
+                  <span class="doc-card-title">${p.title}</span>
+                  <span class="doc-pill">${p.shortLabel}</span>
+                </div>
+                <p class="doc-summary">${p.summary}</p>
+                <p class="doc-list" style="padding-left:0;list-style:none;"><strong>Wpływ na algorytmy:</strong> ${p.impact}</p>
+              </article>
+            `;
+          }).join('')}
+        `;
+      } else {
+        const sys = state.systemInfo;
+        const thresh = getEffectiveCacheThresholds();
+        const l2EffBytes = thresh.l2Bytes * 0.90;
+        const l3EffBytes = thresh.l3Bytes * 0.90;
+
+        const maxN = (bytes, factor) => Math.floor(bytes / (4 * factor));
+        const fmtCap = (bytes, factor) => {
+          const n = maxN(bytes, factor);
+          const mb = (n * 4) / (1024 * 1024);
+          return `${n.toLocaleString('pl-PL')} elem. (${formatBytesMb(mb)})`;
+        };
+
+        const hwSection = sys && sys.cpu_model ? `
+          <article class="doc-card">
+            <div class="doc-card-head">
+              <span class="doc-card-title">Wykryta platforma sprzętowa</span>
+              <span class="doc-pill">${sys.is_hybrid ? 'Architektura hybrydowa (P/E)' : 'Jednorodna topologia rdzeni'}</span>
+            </div>
+            <p class="doc-summary"><strong>Procesor:</strong> ${sys.cpu_model}</p>
+            <ul class="doc-list">
+              <li><strong>Rdzenie i wątki:</strong> ${sys.physical_cores > 0 ? `${sys.physical_cores} rdzeni fizycznych / ` : ''}${sys.logical_threads} wątków logicznych</li>
+              <li><strong>Pamięć podręczna CPU:</strong> L1d = ${formatKbSmart(sys.l1d_kb)} • L2 = ${formatKbSmart(sys.l2_kb)}/rdzeń${sys.l2_total_kb > sys.l2_kb ? ` (łącznie ${formatKbSmart(sys.l2_total_kb)})` : ''} • L3 = ${formatKbSmart(sys.l3_kb)}</li>
+              <li><strong>Uwaga o topologii hybrydowej:</strong> ${sys.is_hybrid ? 'Wykryto różne rozmiary L2 między grupami rdzeni (rdzenie P-core vs klastry E-core). Przy małej liczbie wątków system operacyjny zwykle planuje pracę na szybszych rdzeniach P-core.' : 'Wszystkie rdzenie posiadają identyczny rozmiar prywatnego cache L2.'}</li>
+            </ul>
+            <table class="mini-hw-table">
+              <thead>
+                <tr>
+                  <th>Wariant pamięciowy algorytmu</th>
+                  <th>Limit efektywny Cache L2 (~90%)</th>
+                  <th>Limit efektywny Cache L3 (~90%)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>1×N (Quick Sort — in-place)</strong></td>
+                  <td class="accent-green">${fmtCap(l2EffBytes, 1)}</td>
+                  <td class="accent-blue">${fmtCap(l3EffBytes, 1)}</td>
+                </tr>
+                <tr>
+                  <td><strong>2×N (Merge, Bucket, Heap)</strong></td>
+                  <td class="accent-green">${fmtCap(l2EffBytes, 2)}</td>
+                  <td class="accent-blue">${fmtCap(l3EffBytes, 2)}</td>
+                </tr>
+                <tr>
+                  <td><strong>3×N (Radix, Counting Sort)</strong></td>
+                  <td class="accent-green">${fmtCap(l2EffBytes, 3)}</td>
+                  <td class="accent-blue">${fmtCap(l3EffBytes, 3)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </article>
+        ` : `
+          <article class="doc-card">
+            <div class="doc-card-head">
+              <span class="doc-card-title">Brak metadanych CPU w bieżącym pliku</span>
+              <span class="doc-pill">Tryb referencyjny</span>
+            </div>
+            <p class="doc-summary">Wczytany plik CSV/JSON nie zawiera sekcji <code>"system"</code>. Uruchom testy w zaktualizowanym programie <code>runner.c</code> i wyeksportuj wyniki klawiszem <code>[e]</code> do pliku <code>results.json</code>, aby automatycznie zapisać model procesora oraz rozmiary L1d, L2 i L3.</p>
+          </article>
+        `;
+
+        body.innerHTML = `
+          ${hwSection}
+          <article class="doc-card">
+            <div class="doc-card-head">
+              <span class="doc-card-title">Architektura pomiarowa (runner.c)</span>
+              <span class="doc-pill">Izolacja procesów</span>
+            </div>
+            <p class="doc-summary">Pomiary są wykonywane przez zewnętrzny program sterujący, który uruchamia poszczególne konfiguracje (algorytm × liczba wątków) w odizolowanych procesach.</p>
+            <ul class="doc-list">
+              <li><strong>Brak zanieczyszczenia stanu:</strong> Każdy przebieg startuje z czystą przestrzenią adresową, dzięki czemu fragmentacja sterty lub stan alokatora z poprzedniego testu nie wpływa na kolejny wynik.</li>
+              <li><strong>Agregacja wielokrotnych prób (n):</strong> Dla każdej konfiguracji rejestrowana jest średnia arytmetyczna, odchylenie standardowe (SD), mediana oraz czas minimalny (rekord).</li>
+              <li><strong>Wzory metryk:</strong> Przyspieszenie <code>S(p) = T₁ / Tₚ</code> odnosi czas na <code>p</code> wątkach do bazowego czasu jednowątkowego <code>T₁</code> tego samego algorytmu; efektywność <code>E(p) = (S(p) / p) · 100%</code>.</li>
+              <li><strong>Przepustowość:</strong> Wyrażana w milionach posortowanych elementów na sekundę (<code>N / (T · 10⁶)</code>), co dla typu <code>float32</code> odpowiada bezpośrednio <code>4 · przepustowość</code> MB/s.</li>
+            </ul>
+          </article>
+        `;
+      }
+
+      if (state.highlightedDocKey) {
+        const prefix = state.drawerTab === 'algorithms' ? 'doc-algo-' : 'doc-ds-';
+        const targetEl = document.getElementById(prefix + state.highlightedDocKey);
+        if (targetEl) {
+          requestAnimationFrame(() => {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+        }
+      }
+    }
+
+    function openDocsDrawer(tab = 'algorithms', highlightKey = null) {
+      state.drawerTab = tab;
+      state.highlightedDocKey = highlightKey;
+      renderDrawerContent();
+      document.getElementById('drawerBackdrop').classList.add('open');
+      const drawer = document.getElementById('docsDrawer');
+      drawer.classList.add('open');
+      drawer.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeDocsDrawer() {
+      document.getElementById('drawerBackdrop').classList.remove('open');
+      const drawer = document.getElementById('docsDrawer');
+      drawer.classList.remove('open');
+      drawer.setAttribute('aria-hidden', 'true');
+      state.highlightedDocKey = null;
+    }
+
+    document.getElementById('openDocsBtn').addEventListener('click', () => openDocsDrawer('algorithms'));
+    document.getElementById('closeDocsBtn').addEventListener('click', closeDocsDrawer);
+    document.getElementById('drawerBackdrop').addEventListener('click', closeDocsDrawer);
+    document.querySelectorAll('.drawer-tab').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        state.highlightedDocKey = null;
+        state.drawerTab = tabBtn.dataset.tab;
+        renderDrawerContent();
+      });
+    });
+
+    const commonToolbox = {
+      right: 10,
+      top: 0,
+      iconStyle: { borderColor: '#64748b' },
+      emphasis: { iconStyle: { borderColor: '#38bdf8' } },
+      feature: {
+        saveAsImage: {
+          title: 'Zapisz PNG',
+          backgroundColor: '#111827',
+          pixelRatio: 2
+        }
+      }
+    };
+
+    function getUnifiedTimeAxisConfig(maxTimeSec, isLog) {
+      if (isLog) {
+        return {
+          axisName: 'Czas [skala Log10]',
+          formatter: (v) => formatSmartTime(v)
+        };
+      }
+      const parts = formatTimeParts(Math.max(maxTimeSec, 1e-9));
+      return {
+        axisName: `Czas [${parts.unit}]`,
+        formatter: (v) => (v * parts.scale).toFixed(v === 0 ? 0 : parts.decimals)
+      };
+    }
+
+    function renderCharts(dataset) {
+      if (!dataset || !dataset.results.length) return;
+      const sorted = [...dataset.results].sort(
+        (a, b) => getAlgoBestStat(a).bestVal - getAlgoBestStat(b).bestVal
+      );
+
+      const cmpDs = state.compareIndex >= 0 ? state.benchmarks[state.compareIndex] : null;
+      const threadNums = Array.from(
+        new Set(sorted.flatMap((a) => a.runs.map((r) => r.threads)))
+      ).sort((a, b) => a - b);
+      const threadLabels = threadNums.map((t) => `${t}T`);
+
+      const isLog = state.scale === 'log';
+      const isTime = state.metric === 'time_sec';
+      const isMeanMode = state.tableStat === 'mean';
+      const hasAnySd = sorted.some((a) => a.runs.some((r) => r.std_dev_sec > 0));
+      const canShowSd = isMeanMode && hasAnySd;
+
+      const hintEl = document.getElementById('mainChartHint');
+      if (cmpDs) {
+        const scaledNote = (isTime && dataset.elements !== cmpDs.elements) ? ' — przeskalowany do N' : '';
+        hintEl.textContent = `Kliknij algorytm w legendzie, aby ukryć serię • ★ lider grupy • biała kreska = odniesienie (${cmpDs.dataset}${scaledNote})`;
+      } else {
+        hintEl.textContent = 'Kliknij algorytm w legendzie, aby ukryć serię • ★ oznacza lidera grupy';
+      }
+
+      const sdBtn = document.getElementById('sdBarsToggle');
+      sdBtn.disabled = !canShowSd;
+      if (!hasAnySd) {
+        sdBtn.title = 'Brak danych SD w pliku (wymagane runs_count > 1)';
+      } else if (!isMeanMode) {
+        sdBtn.title = 'Wąsy ±SD są dostępne w trybie statystyki „Średnia”';
+      } else {
+        sdBtn.title = 'Pokaż słupki błędu odchylenia standardowego (±SD)';
+      }
+
+      const getMetricVal = (run) =>
+        isTime ? getRunStatTime(run) : getRunStatThroughput(dataset, run);
+
+      const visibleAlgos = sorted.filter(
+        (a, idx) => legendSelection.main[algoInfo(a.algorithm, idx).label] !== false
+      );
+
+      const leaderPool = visibleAlgos.length > 0 ? visibleAlgos : sorted;
+      const groupBestAlgo = threadNums.map((tNum) => {
+        let bestAlgoName = null;
+        let bestVal = isTime ? Infinity : -Infinity;
+        leaderPool.forEach((algo) => {
+          const run = algo.runs.find((r) => r.threads === tNum);
+          if (!run) return;
+          const v = getMetricVal(run);
+          if (isTime ? v < bestVal : v > bestVal) {
+            bestVal = v;
+            bestAlgoName = algo.algorithm;
+          }
+        });
+        return bestAlgoName;
+      });
+
+      let maxPlottedTime = 0;
+      sorted.forEach((algo) => {
+        algo.runs.forEach((r) => {
+          const t = getRunStatTime(r);
+          const upper = canShowSd && state.showSdBars ? t + (r.std_dev_sec || 0) : t;
+          if (upper > maxPlottedTime) maxPlottedTime = upper;
+        });
+        if (cmpDs && isTime) {
+          const cmpAlgo = cmpDs.results.find((a) => a.algorithm === algo.algorithm);
+          if (cmpAlgo) {
+            cmpAlgo.runs.forEach((cr) => {
+              const scaledRefT = getRunStatTime(cr) * (dataset.elements / cmpDs.elements);
+              if (scaledRefT > maxPlottedTime) maxPlottedTime = scaledRefT;
+            });
+          }
+        }
+      });
+
+      const barSeries = sorted.map((algo, idx) => {
+        const info = algoInfo(algo.algorithm, idx);
+        return {
+          name: info.label,
+          type: 'bar',
+          barMaxWidth: 22,
+          emphasis: { focus: 'series' },
+          itemStyle: { color: info.color, borderRadius: [4, 4, 0, 0] },
+          data: threadNums.map((tNum, tIdx) => {
+            const r = algo.runs.find((item) => item.threads === tNum);
+            if (!r) return null;
+            const val = getMetricVal(r);
+            const isGroupLeader = groupBestAlgo[tIdx] === algo.algorithm;
+            const hasWhisker = canShowSd && state.showSdBars && (r.std_dev_sec || 0) > 0;
+            return {
+              value: isLog && val <= 0 ? null : val,
+              label: isGroupLeader ? {
+                show: true,
+                position: 'top',
+                distance: hasWhisker ? 11 : 5,
+                color: info.color,
+                fontSize: 10,
+                fontWeight: 700,
+                formatter: () =>
+                  isTime
+                    ? formatSmartTime(getRunStatTime(r))
+                    : formatThroughputLabel(getRunStatThroughput(dataset, r))
+              } : { show: false }
+            };
+          })
+        };
+      });
+
+      const errorSeries = (state.showSdBars && canShowSd) ? sorted.map((algo, sIdx) => {
+        const info = algoInfo(algo.algorithm, sIdx);
+        const visIdx = visibleAlgos.findIndex((a) => a.algorithm === algo.algorithm);
+        const visibleCount = Math.max(1, visibleAlgos.length);
+
+        return {
+          name: info.label,
+          type: 'custom',
+          silent: true,
+          z: 10,
+          renderItem: (params, api) => {
+            if (visIdx < 0) return null;
+            const tIdx = params.dataIndex;
+            const lowVal = api.value(1);
+            const highVal = api.value(2);
+            if (lowVal == null || highVal == null || lowVal === highVal) return null;
+
+            const barLayouts = api.barLayout({
+              barMaxWidth: 22,
+              count: visibleCount
+            });
+            const offsetX = barLayouts[visIdx] ? barLayouts[visIdx].offsetCenter : 0;
+            const highPoint = api.coord([tIdx, highVal]);
+            const lowPoint = api.coord([tIdx, lowVal]);
+            const x = highPoint[0] + offsetX;
+            const halfWidth = 3.5;
+
+            const segments = [
+              { x1: x - halfWidth, y1: highPoint[1], x2: x + halfWidth, y2: highPoint[1] },
+              { x1: x, y1: highPoint[1], x2: x, y2: lowPoint[1] },
+              { x1: x - halfWidth, y1: lowPoint[1], x2: x + halfWidth, y2: lowPoint[1] }
+            ];
+
+            const children = [];
+            segments.forEach((seg) => {
+              children.push({
+                type: 'line',
+                shape: seg,
+                style: { stroke: '#0b1120', lineWidth: 3.2, lineCap: 'round' }
+              });
+            });
+            segments.forEach((seg) => {
+              children.push({
+                type: 'line',
+                shape: seg,
+                style: { stroke: '#f8fafc', lineWidth: 1.5, lineCap: 'round' }
+              });
+            });
+
+            return { type: 'group', children };
+          },
+          data: threadNums.map((tNum, tIdx) => {
+            const r = algo.runs.find((item) => item.threads === tNum);
+            const sd = r ? (r.std_dev_sec || 0) : 0;
+            if (!r || sd <= 0) return [tIdx, null, null];
+            let low, high;
+            if (isTime) {
+              low = Math.max(1e-8, r.time_sec - sd);
+              high = r.time_sec + sd;
+            } else {
+              low = dataset.elements / ((r.time_sec + sd) * 1e6);
+              high = dataset.elements / (Math.max(1e-8, r.time_sec - sd) * 1e6);
+            }
+            if (isLog) {
+              low = Math.max(1e-7, low);
+              high = Math.max(1e-7, high);
+            }
+            return [tIdx, low, high];
+          })
+        };
+      }) : [];
+
+      const refMarkerSeries = cmpDs ? sorted.map((algo, sIdx) => {
+        const info = algoInfo(algo.algorithm, sIdx);
+        const visIdx = visibleAlgos.findIndex((a) => a.algorithm === algo.algorithm);
+        const visibleCount = Math.max(1, visibleAlgos.length);
+        const cmpAlgo = cmpDs.results.find((a) => a.algorithm === algo.algorithm);
+
+        return {
+          name: info.label,
+          type: 'custom',
+          silent: true,
+          z: 12,
+          renderItem: (params, api) => {
+            if (visIdx < 0) return null;
+            const refVal = api.value(1);
+            if (refVal == null) return null;
+
+            const layouts = api.barLayout({
+              barMaxWidth: 22,
+              count: visibleCount
+            });
+            const bar = layouts[visIdx];
+            if (!bar) return null;
+
+            const pt = api.coord([params.dataIndex, refVal]);
+            const x = pt[0] + bar.offsetCenter;
+            const halfW = Math.max(4, bar.width * 0.56);
+
+            return {
+              type: 'group',
+              children: [
+                {
+                  type: 'line',
+                  shape: { x1: x - halfW, y1: pt[1], x2: x + halfW, y2: pt[1] },
+                  style: { stroke: '#0b1120', lineWidth: 4, lineCap: 'round' }
+                },
+                {
+                  type: 'line',
+                  shape: { x1: x - halfW, y1: pt[1], x2: x + halfW, y2: pt[1] },
+                  style: { stroke: '#f8fafc', lineWidth: 2, lineDash: [3, 2], lineCap: 'round' }
+                }
+              ]
+            };
+          },
+          data: threadNums.map((tNum, tIdx) => {
+            const cmpRun = cmpAlgo ? cmpAlgo.runs.find((r) => r.threads === tNum) : null;
+            if (!cmpRun) return [tIdx, null];
+            let v = isTime
+              ? getRunStatTime(cmpRun) * (dataset.elements / cmpDs.elements)
+              : getRunStatThroughput(cmpDs, cmpRun);
+            if (isLog && v <= 0) v = null;
+            return [tIdx, v];
+          })
+        };
+      }) : [];
+
+      const mainYAxisMeta = isTime
+        ? getUnifiedTimeAxisConfig(maxPlottedTime, isLog)
+        : { axisName: 'mln elem./s', formatter: (v) => v };
+
+      const cmpUseThroughput = cmpDs && (dataset.elements !== cmpDs.elements || state.metric === 'throughput_mln_s');
+
+      mainChart.setOption({
+        backgroundColor: 'transparent',
+        toolbox: commonToolbox,
+        tooltip: {
+          trigger: 'axis',
+          confine: true,
+          axisPointer: { type: 'shadow' },
+          backgroundColor: '#0f172a',
+          borderColor: '#334155',
+          textStyle: { color: '#f1f5f9', fontSize: 12 },
+          formatter: (params) => {
+            if (!params || !params.length) return '';
+            const barParams = params.filter((p) => p.seriesType === 'bar');
+            if (!barParams.length) return '';
+            const tIdx = barParams[0].dataIndex;
+            const tNum = threadNums[tIdx];
+            const ordered = [...barParams].sort((a, b) =>
+              isTime ? Number(a.value) - Number(b.value) : Number(b.value) - Number(a.value)
+            );
+            const statTag = state.tableStat === 'median' ? 'mediana' : state.tableStat === 'min' ? 'minimum' : 'średnia';
+            let html = `<div style="font-weight:700;margin-bottom:6px;border-bottom:1px solid #334155;padding-bottom:4px;">Wątki: ${tNum}T <span style="color:#94a3b8;font-weight:400;">(${statTag})</span></div>`;
+            ordered.forEach((p, rank) => {
+              const algoObj = sorted.find((a) => algoInfo(a.algorithm).label === p.seriesName);
+              const run = algoObj ? algoObj.runs.find((r) => r.threads === tNum) : null;
+              let valStr = '—';
+              if (p.value != null && run) {
+                valStr = isTime
+                  ? formatSmartTime(getRunStatTime(run))
+                  : `${getRunStatThroughput(dataset, run).toFixed(2)} mln/s`;
+              }
+              const sdPart = (run && run.std_dev_sec > 0 && isTime && isMeanMode)
+                ? ` ±${formatSmartTime(run.std_dev_sec)}`
+                : '';
+              const extra = (run && run.runs_count > 1 && isTime)
+                ? ` <span style="color:#94a3b8;">(śr: ${formatSmartTime(run.time_sec)}, med: ${formatSmartTime(run.median_time_sec)}, min: ${formatSmartTime(run.min_time_sec)})</span>`
+                : '';
+
+              let cmpPart = '';
+              if (cmpDs && algoObj && run) {
+                const cmpAlgo = cmpDs.results.find((a) => a.algorithm === algoObj.algorithm);
+                const cmpRun = cmpAlgo ? cmpAlgo.runs.find((r) => r.threads === tNum) : null;
+                if (cmpRun) {
+                  const curV = cmpUseThroughput ? getRunStatThroughput(dataset, run) : getRunStatTime(run);
+                  const refV = cmpUseThroughput ? getRunStatThroughput(cmpDs, cmpRun) : getRunStatTime(cmpRun);
+                  if (refV > 0) {
+                    const pct = ((curV - refV) / refV) * 100;
+                    const isBetter = cmpUseThroughput ? pct > 0 : pct < 0;
+                    const color = Math.abs(pct) < 0.5 ? '#94a3b8' : isBetter ? '#4ade80' : '#fb7185';
+                    const sign = pct > 0 ? '+' : '';
+                    const refLabel = cmpUseThroughput
+                      ? `${refV.toFixed(2)} mln/s`
+                      : formatSmartTime(refV);
+                    cmpPart = ` <span style="color:${color};font-weight:600;">[${sign}${pct.toFixed(1)}% vs ${refLabel}]</span>`;
+                  }
+                }
+              }
+
+              const crown = rank === 0 ? ' <span style="color:#4ade80;font-weight:700;">★</span>' : '';
+              html += `<div style="margin:2px 0;">${p.marker} <b>${p.seriesName}</b>: ${valStr}${sdPart}${extra}${cmpPart}${crown}</div>`;
+            });
+            return html;
+          }
+        },
+        legend: {
+          top: 2,
+          right: 54,
+          left: 10,
+          selected: legendSelection.main,
+          textStyle: { color: '#cbd5e1' }
+        },
+        grid: { left: 74, right: 24, top: 62, bottom: 32 },
+        xAxis: {
+          type: 'category',
+          data: threadLabels,
+          axisLine: { lineStyle: { color: '#334155' } },
+          axisLabel: { color: '#cbd5e1', fontWeight: 600 }
+        },
+        yAxis: {
+          type: isLog ? 'log' : 'value',
+          logBase: 10,
+          name: mainYAxisMeta.axisName,
+          nameGap: 12,
+          nameTextStyle: { color: '#94a3b8' },
+          splitLine: { lineStyle: { color: '#1e293b' } },
+          axisLabel: {
+            color: '#94a3b8',
+            formatter: mainYAxisMeta.formatter
+          }
+        },
+        series: [...barSeries, ...errorSeries, ...refMarkerSeries]
+      }, true);
+
+      /* --- Wykres Speedup S(p) --- */
+      const speedupSeries = sorted.map((algo, idx) => {
+        const info = algoInfo(algo.algorithm, idx);
+        return {
+          name: info.label,
+          type: 'line',
+          smooth: 0.15,
+          symbolSize: 7,
+          emphasis: { focus: 'series' },
+          lineStyle: { width: 2.5, color: info.color },
+          itemStyle: { color: info.color },
+          data: threadNums.map((tNum) => {
+            const r = algo.runs.find((item) => item.threads === tNum);
+            return r ? Number(getRunStatSpeedup(algo, r).toFixed(2)) : null;
+          })
+        };
+      });
+
+      speedupSeries.push({
+        name: '__baseline_1x__',
+        type: 'line',
+        silent: true,
+        symbol: 'none',
+        lineStyle: { opacity: 0 },
+        data: [],
+        markLine: {
+          symbol: 'none',
+          silent: true,
+          data: [
+            {
+              yAxis: 1.0,
+              lineStyle: { color: '#64748b', type: 'dotted', width: 1.3 },
+              label: {
+                position: 'insideEndTop',
+                formatter: '1.0x (próg 1T)',
+                color: '#94a3b8',
+                fontSize: 10
+              }
+            }
+          ]
+        }
+      });
+
+      if (state.showIdealSpeedup) {
+        speedupSeries.push({
+          name: 'Idealne (y = x)',
+          type: 'line',
+          symbol: 'none',
+          lineStyle: { type: 'dashed', width: 1.5, color: '#64748b' },
+          data: threadNums
+        });
+      }
+
+      speedupChart.setOption({
+        backgroundColor: 'transparent',
+        toolbox: commonToolbox,
+        tooltip: {
+          trigger: 'axis',
+          confine: true,
+          backgroundColor: '#0f172a',
+          borderColor: '#334155',
+          textStyle: { color: '#f1f5f9', fontSize: 12 },
+          formatter: (params) => {
+            const valid = (params || []).filter((p) => !p.seriesName.startsWith('__') && p.value != null);
+            if (!valid.length) return '';
+            const ordered = [...valid].sort((a, b) => Number(b.value) - Number(a.value));
+            let html = `<div style="font-weight:700;margin-bottom:6px;border-bottom:1px solid #334155;padding-bottom:4px;">Przyspieszenie S(p) — ${valid[0].axisValue}</div>`;
+            ordered.forEach((p) => {
+              html += `<div style="margin:2px 0;">${p.marker} <b>${p.seriesName}</b>: ${Number(p.value).toFixed(2)}x</div>`;
+            });
+            return html;
+          }
+        },
+        legend: {
+          top: 2,
+          right: 48,
+          left: 8,
+          selected: legendSelection.speedup,
+          textStyle: { color: '#cbd5e1', fontSize: 11 }
+        },
+        grid: { left: 56, right: 22, top: 76, bottom: 30 },
+        xAxis: {
+          type: 'category',
+          data: threadLabels,
+          axisLine: { lineStyle: { color: '#334155' } },
+          axisLabel: { color: '#cbd5e1', fontWeight: 600 }
+        },
+        yAxis: {
+          type: 'value',
+          name: 'Speedup [x]',
+          nameGap: 14,
+          nameTextStyle: { color: '#94a3b8' },
+          splitLine: { lineStyle: { color: '#1e293b' } },
+          axisLabel: { color: '#94a3b8', formatter: (v) => `${v}x` }
+        },
+        series: speedupSeries
+      }, true);
+
+      /* --- Wykres Efektywności E(p) --- */
+      const effSeries = sorted.map((algo, idx) => {
+        const info = algoInfo(algo.algorithm, idx);
+        return {
+          name: info.label,
+          type: 'line',
+          smooth: 0.15,
+          symbolSize: 7,
+          emphasis: { focus: 'series' },
+          lineStyle: { width: 2.5, color: info.color },
+          itemStyle: { color: info.color },
+          data: threadNums.map((tNum) => {
+            const r = algo.runs.find((item) => item.threads === tNum);
+            return r ? Number(getRunStatEfficiency(algo, r).toFixed(1)) : null;
+          })
+        };
+      });
+
+      effSeries.push({
+        name: '__eff_thresholds__',
+        type: 'line',
+        silent: true,
+        symbol: 'none',
+        lineStyle: { opacity: 0 },
+        data: [],
+        markLine: {
+          symbol: 'none',
+          silent: true,
+          data: [
+            {
+              yAxis: 100,
+              lineStyle: { color: '#4ade80', type: 'dashed', width: 1.2 },
+              label: {
+                position: 'insideEndTop',
+                formatter: '100% (idealna)',
+                color: '#4ade80',
+                fontSize: 10
+              }
+            },
+            {
+              yAxis: 70,
+              lineStyle: { color: '#fbbf24', type: 'dotted', width: 1.2 },
+              label: {
+                position: 'insideEndTop',
+                formatter: '70%',
+                color: '#fbbf24',
+                fontSize: 10
+              }
+            }
+          ]
+        }
+      });
+
+      efficiencyChart.setOption({
+        backgroundColor: 'transparent',
+        toolbox: commonToolbox,
+        tooltip: {
+          trigger: 'axis',
+          confine: true,
+          backgroundColor: '#0f172a',
+          borderColor: '#334155',
+          textStyle: { color: '#f1f5f9', fontSize: 12 },
+          formatter: (params) => {
+            const valid = (params || []).filter((p) => !p.seriesName.startsWith('__') && p.value != null);
+            if (!valid.length) return '';
+            const ordered = [...valid].sort((a, b) => Number(b.value) - Number(a.value));
+            let html = `<div style="font-weight:700;margin-bottom:6px;border-bottom:1px solid #334155;padding-bottom:4px;">Efektywność E(p) — ${valid[0].axisValue}</div>`;
+            ordered.forEach((p) => {
+              html += `<div style="margin:2px 0;">${p.marker} <b>${p.seriesName}</b>: ${Number(p.value).toFixed(1)}%</div>`;
+            });
+            return html;
+          }
+        },
+        legend: {
+          top: 2,
+          right: 48,
+          left: 8,
+          selected: legendSelection.efficiency,
+          textStyle: { color: '#cbd5e1', fontSize: 11 }
+        },
+        grid: { left: 58, right: 22, top: 76, bottom: 30 },
+        xAxis: {
+          type: 'category',
+          data: threadLabels,
+          axisLine: { lineStyle: { color: '#334155' } },
+          axisLabel: { color: '#cbd5e1', fontWeight: 600 }
+        },
+        yAxis: {
+          type: 'value',
+          min: 0,
+          max: (val) => Math.max(115, Math.ceil(val.max / 20) * 20),
+          name: 'Efektywność [%]',
+          nameGap: 14,
+          nameTextStyle: { color: '#94a3b8' },
+          splitLine: { lineStyle: { color: '#1e293b' } },
+          axisLabel: { color: '#94a3b8', formatter: (v) => `${v}%` }
+        },
+        series: effSeries
+      }, true);
+    }
+
+    /* =========================================================================
+     * WYKRES SKALOWANIA WZGLĘDEM ROZMIARU ZBIORU N (L2 -> L3 -> RAM)
+     * ========================================================================= */
+    function populateSizeScalingControls() {
+      const profileSel = document.getElementById('sizeProfileSelect');
+      const threadSel = document.getElementById('sizeThreadSelect');
+
+      const availableProfiles = new Map();
+      const threadSet = new Set();
+
+      state.benchmarks.forEach((ds) => {
+        const { profile } = detectDatasetProfile(ds.dataset, ds.elements);
+        availableProfiles.set(profile.key, profile.shortLabel);
+        ds.results.forEach((a) => a.runs.forEach((r) => threadSet.add(r.threads)));
+      });
+
+      if (!availableProfiles.has(state.sizeProfile)) {
+        const activeProf = detectDatasetProfile(
+          state.benchmarks[state.currentIndex].dataset,
+          state.benchmarks[state.currentIndex].elements
+        ).profile.key;
+        state.sizeProfile = availableProfiles.has(activeProf) ? activeProf : Array.from(availableProfiles.keys())[0];
+      }
+
+      profileSel.innerHTML = Array.from(availableProfiles.entries())
+        .map(([key, label]) => `<option value="${key}">${label}</option>`)
+        .join('');
+      profileSel.value = state.sizeProfile;
+
+      const sortedThreads = Array.from(threadSet).sort((a, b) => a - b);
+      threadSel.innerHTML = `<option value="best">Najlepszy wariant (Best)</option>` +
+        sortedThreads.map((t) => `<option value="${t}">${t}T</option>`).join('');
+      threadSel.value = state.sizeThreads;
+    }
+
+    function renderSizeScalingChart() {
+      const chartBox = document.getElementById('sizeScalingChart');
+      const emptyNotice = document.getElementById('sizeScalingEmpty');
+      const sizeLogHint = document.getElementById('sizeLogHintBadge');
+
+      const matching = state.benchmarks
+        .filter((ds) => detectDatasetProfile(ds.dataset, ds.elements).profile.key === state.sizeProfile)
+        .sort((a, b) => a.elements - b.elements);
+
+      if (matching.length < 2) {
+        chartBox.style.display = 'none';
+        emptyNotice.style.display = 'block';
+        sizeLogHint.style.display = 'none';
+        return;
+      }
+
+      chartBox.style.display = 'block';
+      emptyNotice.style.display = 'none';
+      sizeScalingChart.resize();
+
+      const isTime = state.metric === 'time_sec';
+      const isLog = state.sizeScale === 'log';
+      const xLabels = matching.map((ds) => {
+        const { shortTier } = detectDatasetProfile(ds.dataset, ds.elements);
+        const tag = shortTier === 'Cache L2' ? 'L2' : shortTier === 'Cache L3' ? 'L3' : 'RAM';
+        return `${formatElementsShort(ds.elements)} (${tag})`;
+      });
+
+      const algoKeys = Object.keys(ALGO_META).filter((k) =>
+        matching.some((ds) => ds.results.some((r) => r.algorithm === k))
+      );
+
+      let minVal = Infinity;
+      let maxVal = 0;
+
+      const series = algoKeys.map((algoKey, idx) => {
+        const info = algoInfo(algoKey, idx);
+        return {
+          name: info.label,
+          type: 'line',
+          smooth: 0.15,
+          symbolSize: 8,
+          emphasis: { focus: 'series' },
+          lineStyle: { width: 2.5, color: info.color },
+          itemStyle: { color: info.color },
+          data: matching.map((ds) => {
+            const algoObj = ds.results.find((r) => r.algorithm === algoKey);
+            if (!algoObj) return null;
+            let chosenRun;
+            if (state.sizeThreads === 'best') {
+              chosenRun = getAlgoBestStat(algoObj).bestRun;
+            } else {
+              const tNum = Number(state.sizeThreads);
+              chosenRun = algoObj.runs.find((r) => r.threads === tNum);
+            }
+            if (!chosenRun) return null;
+
+            const v = isTime
+              ? getRunStatTime(chosenRun)
+              : getRunStatThroughput(ds, chosenRun);
+
+            if (v > 0 && v < minVal) minVal = v;
+            if (v > maxVal) maxVal = v;
+
+            return {
+              value: isLog && v <= 0 ? null : v,
+              threadsUsed: chosenRun.threads
+            };
+          })
+        };
+      });
+
+      const spread = minVal < Infinity && minVal > 0 ? maxVal / minVal : 1;
+      if (spread >= 10 && !isLog) {
+        sizeLogHint.style.display = 'inline-flex';
+        sizeLogHint.textContent = `Rozpiętość ${spread.toFixed(0)}× • Włącz Log10`;
+      } else {
+        sizeLogHint.style.display = 'none';
+      }
+
+      const sizeYAxisMeta = isTime
+        ? getUnifiedTimeAxisConfig(maxVal, isLog)
+        : { axisName: 'mln elem./s', formatter: (v) => v };
+
+      sizeScalingChart.setOption({
+        backgroundColor: 'transparent',
+        toolbox: commonToolbox,
+        tooltip: {
+          trigger: 'axis',
+          confine: true,
+          backgroundColor: '#0f172a',
+          borderColor: '#334155',
+          textStyle: { color: '#f1f5f9', fontSize: 12 },
+          formatter: (params) => {
+            if (!params || !params.length) return '';
+            const ordered = [...params]
+              .filter((p) => p.value != null)
+              .sort((a, b) => (isTime ? Number(a.value) - Number(b.value) : Number(b.value) - Number(a.value)));
+            let html = `<div style="font-weight:700;margin-bottom:6px;border-bottom:1px solid #334155;padding-bottom:4px;">Rozmiar: ${params[0].axisValue}</div>`;
+            ordered.forEach((p, rank) => {
+              const valStr = isTime ? formatSmartTime(Number(p.value)) : `${Number(p.value).toFixed(2)} mln/s`;
+              const tUsed = p.data && p.data.threadsUsed ? ` <span style="color:#94a3b8;">(${p.data.threadsUsed}T)</span>` : '';
+              const crown = rank === 0 ? ' <span style="color:#4ade80;font-weight:700;">★</span>' : '';
+              html += `<div style="margin:2px 0;">${p.marker} <b>${p.seriesName}</b>${tUsed}: ${valStr}${crown}</div>`;
+            });
+            return html;
+          }
+        },
+        legend: {
+          top: 2,
+          right: 54,
+          left: 10,
+          selected: legendSelection.size,
+          textStyle: { color: '#cbd5e1', fontSize: 11 }
+        },
+        grid: { left: 74, right: 24, top: 62, bottom: 32 },
+        xAxis: {
+          type: 'category',
+          data: xLabels,
+          axisLine: { lineStyle: { color: '#334155' } },
+          axisLabel: { color: '#cbd5e1', fontWeight: 600 }
+        },
+        yAxis: {
+          type: isLog ? 'log' : 'value',
+          logBase: 10,
+          name: sizeYAxisMeta.axisName,
+          nameGap: 12,
+          nameTextStyle: { color: '#94a3b8' },
+          splitLine: { lineStyle: { color: '#1e293b' } },
+          axisLabel: {
+            color: '#94a3b8',
+            formatter: sizeYAxisMeta.formatter
+          }
+        },
+        series
+      }, true);
+    }
+
+    function updateKpisAndContext(ds) {
+      let fastestAlgo = null, fastestRun = null, fastestTime = Infinity;
+      let slowestBestTime = 0;
+      let bestSpeedupAlgo = null, bestSpeedupRun = null, bestSpeedupVal = -Infinity;
+
+      for (const algo of ds.results) {
+        const algoBest = getAlgoBestStat(algo).bestVal;
+        if (algoBest > slowestBestTime) slowestBestTime = algoBest;
+        for (const run of algo.runs) {
+          const t = getRunStatTime(run);
+          if (t < fastestTime) {
+            fastestTime = t;
+            fastestRun = run;
+            fastestAlgo = algo;
+          }
+          const sp = getRunStatSpeedup(algo, run);
+          if (sp > bestSpeedupVal) {
+            bestSpeedupVal = sp;
+            bestSpeedupRun = run;
+            bestSpeedupAlgo = algo;
+          }
+        }
+      }
+
+      const ramMb = (ds.elements * 4) / (1024 * 1024);
+      const { profile, memoryTier } = detectDatasetProfile(ds.dataset, ds.elements);
+      const leaderFit = detectDatasetProfile(ds.dataset, ds.elements, fastestAlgo.algorithm);
+      const repeatBadge = ds.requested_repeats > 1 ? ` • Próby: n = ${ds.requested_repeats}` : '';
+
+      const profileBadge = document.getElementById('datasetProfileBadge');
+      profileBadge.textContent = `${profile.shortLabel} • ${memoryTier}`;
+      profileBadge.onclick = () => openDocsDrawer('datasets', profile.key);
+
+      document.getElementById('datasetMeta').textContent =
+        `Plik: ${ds.dataset} • Elementy (N): ${ds.elements.toLocaleString('pl-PL')} • Rozmiar: ${ds.file_mb.toFixed(2)} MB${repeatBadge}`;
+
+      document.getElementById('contextTitle').textContent = profile.title;
+      document.getElementById('contextTierBadge').textContent =
+        `Dane: ${formatBytesMb(ramMb)} (${memoryTier.split(' ')[0]} ${memoryTier.split(' ')[1] || ''}) • Zbiór roboczy 1×–3×: ${formatBytesMb(ramMb)}–${formatBytesMb(ramMb * 3)}`;
+
+      const cmpBadge = document.getElementById('contextCompareBadge');
+      const cmpDs = state.compareIndex >= 0 ? state.benchmarks[state.compareIndex] : null;
+      const cmpUseThroughput = cmpDs && (ds.elements !== cmpDs.elements || state.metric === 'throughput_mln_s');
+
+      if (cmpDs) {
+        cmpBadge.style.display = 'inline-block';
+        cmpBadge.textContent = cmpUseThroughput
+          ? `Porównanie Δ% (przepustowość mln/s) z: ${cmpDs.dataset}`
+          : `Porównanie Δ% (czas wykonania) z: ${cmpDs.dataset}`;
+      } else {
+        cmpBadge.style.display = 'none';
+      }
+
+      document.getElementById('contextDescription').textContent = `${profile.summary} ${profile.impact}`;
+      document.getElementById('contextDatasetsBtn').onclick = () => openDocsDrawer('datasets', profile.key);
+      document.getElementById('contextAlgosBtn').onclick = () => openDocsDrawer('algorithms', fastestAlgo.algorithm);
+
+      const spreadRatio = fastestTime > 0 ? slowestBestTime / fastestTime : 1;
+      const logHint = document.getElementById('logHintBadge');
+      if (spreadRatio >= 10 && state.scale === 'linear') {
+        logHint.style.display = 'inline-flex';
+        logHint.textContent = `Rozpiętość ${spreadRatio.toFixed(0)}× • Przełącz na Log10`;
+      } else {
+        logHint.style.display = 'none';
+      }
+
+      const statSuffix = state.tableStat === 'median' ? ' (mediana)' : state.tableStat === 'min' ? ' (minimum)' : '';
+      document.getElementById('kpiFastestLabel').textContent = `Najszybszy wariant${statSuffix}`;
+
+      const fastInfo = algoInfo(fastestAlgo.algorithm);
+      const fastFmt = formatTimeWithSd(fastestTime, state.tableStat === 'mean' ? fastestRun.std_dev_sec : 0);
+      document.getElementById('kpiFastest').textContent = `${fastInfo.label} (${fastestRun.threads}T)`;
+      document.getElementById('kpiFastestSub').textContent = fastestRun.runs_count > 1
+        ? `${fastFmt.valStr} ${fastFmt.sdStr} (śr: ${formatSmartTime(fastestRun.time_sec)}, min: ${formatSmartTime(fastestRun.min_time_sec)})`
+        : `Czas: ${fastFmt.valStr}`;
+
+      const fastThr = getRunStatThroughput(ds, fastestRun);
+      document.getElementById('kpiThroughput').textContent = `${fastThr.toFixed(2)} mln/s`;
+
+      let thrSub = `~${((fastThr * 4) / 1000).toFixed(2)} GB/s odczytu float32[]`;
+      if (cmpDs) {
+        let cmpMaxThr = 0;
+        for (const a of cmpDs.results) {
+          for (const r of a.runs) {
+            const v = getRunStatThroughput(cmpDs, r);
+            if (v > cmpMaxThr) cmpMaxThr = v;
+          }
+        }
+        if (cmpMaxThr > 0) {
+          const diffPct = ((fastThr - cmpMaxThr) / cmpMaxThr) * 100;
+          const sign = diffPct > 0 ? '+' : '';
+          thrSub += ` • ${sign}${diffPct.toFixed(1)}% vs szczyt ${cmpDs.dataset}`;
+        }
+      }
+      document.getElementById('kpiThroughputSub').textContent = thrSub;
+
+      const spInfo = algoInfo(bestSpeedupAlgo.algorithm);
+      const bestEffVal = getRunStatEfficiency(bestSpeedupAlgo, bestSpeedupRun);
+      document.getElementById('kpiSpeedup').textContent = `${bestSpeedupVal.toFixed(2)}x`;
+      document.getElementById('kpiSpeedupSub').textContent =
+        `${spInfo.label} przy ${bestSpeedupRun.threads}T (efekt. ${bestEffVal.toFixed(1)}%)`;
+
+      const peakLeaderMb = ramMb * (fastInfo.auxFactor || 2.0);
+      document.getElementById('kpiMemory').textContent = `${formatBytesMb(ramMb)} / ${formatBytesMb(peakLeaderMb)}`;
+      document.getElementById('kpiMemorySub').textContent =
+        `Lider (${fastInfo.auxFactor}×): ${leaderFit.detail}`;
+    }
+
+    function buildSortedTableRows(ds) {
+      const rows = [...ds.results];
+      rows.sort((a, b) => {
+        switch (state.tableSort) {
+          case 'best_speedup': return getAlgoMaxSpeedupStat(b) - getAlgoMaxSpeedupStat(a);
+          case 't1_time':      return getRunStatTime(a.runs[0]) - getRunStatTime(b.runs[0]);
+          case 'name':         return a.algorithm.localeCompare(b.algorithm);
+          case 'best_time':
+          default:             return getAlgoBestStat(a).bestVal - getAlgoBestStat(b).bestVal;
+        }
+      });
+      return rows;
+    }
+
+    function formatDeltaHtml(curVal, baseVal, higherIsBetter = false) {
+      if (baseVal == null || baseVal <= 0 || curVal == null || curVal <= 0) return '';
+      const pct = ((curVal - baseVal) / baseVal) * 100;
+      if (Math.abs(pct) < 0.5) {
+        return `<span class="delta-sub delta-neutral">≈ 0% vs ref</span>`;
+      }
+      const isBetter = higherIsBetter ? pct > 0 : pct < 0;
+      const sign = pct > 0 ? '+' : '';
+      const label = isBetter ? 'szybciej' : 'wolniej';
+      const cls = isBetter ? 'delta-faster' : 'delta-slower';
+      return `<span class="delta-sub ${cls}">${sign}${pct.toFixed(Math.abs(pct) >= 100 ? 0 : 1)}% ${label}</span>`;
+    }
+
+    function renderTable(ds) {
+      const rows = buildSortedTableRows(ds);
+      const cmpDs = state.compareIndex >= 0 ? state.benchmarks[state.compareIndex] : null;
+      const cmpUseThroughput = cmpDs && (ds.elements !== cmpDs.elements || state.metric === 'throughput_mln_s');
+
+      const statLabels = {
+        mean: `średnia ± SD, n=${ds.requested_repeats}`,
+        median: `mediana, n=${ds.requested_repeats}`,
+        min: `rekord min, n=${ds.requested_repeats}`
+      };
+      const cmpNote = cmpDs
+        ? ` • Porównanie z: ${cmpDs.dataset} (${cmpUseThroughput ? 'Δ% wg przepustowości mln/s' : 'Δ% wg czasu'})`
+        : '';
+      document.getElementById('tableSubtitle').textContent =
+        `Kliknij algorytm, aby otworzyć opis jego implementacji • Jednostki automatyczne (${statLabels[state.tableStat]})${cmpNote} • ★ optimum`;
+
+      const globalBestTime = Math.min(...rows.map((r) => getAlgoBestStat(r).bestVal));
+      const worstBestTime = Math.max(...rows.map((r) => getAlgoBestStat(r).bestVal));
+      const threadNums = Array.from(
+        new Set(rows.flatMap((a) => a.runs.map((r) => r.threads)))
+      ).sort((a, b) => a - b);
+      const threadHeaders = threadNums.map((t) => `<th>${t}T</th>`).join('');
+
+      let html = `<thead><tr><th># Algorytm (ślad RAM / cache)</th>${threadHeaders}<th>Skalowanie</th><th>Max mln/s</th><th>Relacja do lidera</th></tr></thead><tbody>`;
+
+      rows.forEach((algo, idx) => {
+        const info = algoInfo(algo.algorithm, idx);
+        const algoFit = detectDatasetProfile(ds.dataset, ds.elements, algo.algorithm);
+        const { bestVal: algoBestVal } = getAlgoBestStat(algo);
+        const algoMaxSp = getAlgoMaxSpeedupStat(algo);
+        const cmpAlgo = cmpDs ? cmpDs.results.find((a) => a.algorithm === algo.algorithm) : null;
+
+        const ratio = globalBestTime > 0 ? algoBestVal / globalBestTime : 1;
+        const lossPct = (ratio - 1) * 100;
+        const isLeader = Math.abs(algoBestVal - globalBestTime) < 1e-11;
+
+        const barPct = worstBestTime > globalBestTime
+          ? Math.min(100, Math.max(8, ((algoBestVal - globalBestTime) / (worstBestTime - globalBestTime)) * 100))
+          : 100;
+        const barColor = ratio <= 1.25 ? '#4ade80' : ratio <= 3 ? '#fbbf24' : '#fb7185';
+
+        const fitClass = algoFit.tierKey === 'l2'
+          ? 'mem-fit-l2'
+          : algoFit.tierKey === 'l3'
+            ? 'mem-fit-l3'
+            : 'mem-fit-ram';
+        const fitLabel = `${info.auxFactor}× (${formatBytesMb(algoFit.workingMb)}) • ${algoFit.shortTier}`;
+
+        const cells = threadNums.map((tNum) => {
+          const run = algo.runs.find((r) => r.threads === tNum);
+          if (!run) return `<td>—</td>`;
+
+          const val = getRunStatTime(run);
+          const isAlgoBest = Math.abs(val - algoBestVal) < 1e-11;
+          let cls = '';
+          if (isLeader && isAlgoBest) cls = 'cell-global-leader';
+          else if (isAlgoBest) cls = 'cell-best-algo';
+
+          const fmt = formatTimeWithSd(val, run.std_dev_sec);
+          const star = isAlgoBest ? ' ★' : '';
+
+          let subHtml = '';
+          let cmpTipPart = '';
+          if (cmpAlgo) {
+            const cmpRun = cmpAlgo.runs.find((r) => r.threads === run.threads);
+            if (cmpRun) {
+              const cmpVal = getRunStatTime(cmpRun);
+              const curCmpVal = cmpUseThroughput ? getRunStatThroughput(ds, run) : val;
+              const refCmpVal = cmpUseThroughput ? getRunStatThroughput(cmpDs, cmpRun) : cmpVal;
+              subHtml = formatDeltaHtml(curCmpVal, refCmpVal, cmpUseThroughput);
+
+              const pctDiff = refCmpVal > 0 ? ((curCmpVal - refCmpVal) / refCmpVal) * 100 : 0;
+              const sign = pctDiff > 0 ? '+' : '';
+              const refText = cmpUseThroughput
+                ? `${refCmpVal.toFixed(2)} mln/s`
+                : formatSmartTime(cmpVal);
+              cmpTipPart = ` | Ref (${cmpDs.dataset}): ${refText} (${sign}${pctDiff.toFixed(1)}%)`;
+            }
+          } else if (state.tableStat === 'mean' && run.runs_count > 1 && fmt.sdStr) {
+            subHtml = `<span class="sd-sub">${fmt.sdStr}</span>`;
+          }
+
+          const spCur = getRunStatSpeedup(algo, run);
+          const tip = `Śr: ${formatSmartTime(run.time_sec)} | Med: ${formatSmartTime(run.median_time_sec)} | Min: ${formatSmartTime(run.min_time_sec)} | S(p): ${spCur.toFixed(2)}x${cmpTipPart}`;
+          return `<td class="${cls}" title="${tip}">${fmt.valStr}${star}${subHtml}</td>`;
+        }).join('');
+
+        let lossCell;
+        if (isLeader) {
+          lossCell = `<span class="leader-pill">LIDER</span>`;
+        } else {
+          lossCell = `<div class="loss-wrap">
+               <span>+${lossPct.toFixed(lossPct >= 100 ? 0 : 1)}% <span style="color:var(--muted);font-size:0.76rem;">(${ratio.toFixed(1)}×)</span></span>
+               <div class="loss-bar-bg"><div class="loss-bar-fill" style="width:${barPct}%;background:${barColor};"></div></div>
+             </div>`;
+        }
+
+        if (cmpAlgo) {
+          const cmpBestVal = getAlgoBestStat(cmpAlgo).bestVal;
+          const curBestCmp = cmpUseThroughput ? (ds.elements / (algoBestVal * 1e6)) : algoBestVal;
+          const refBestCmp = cmpUseThroughput ? (cmpDs.elements / (cmpBestVal * 1e6)) : cmpBestVal;
+          lossCell += formatDeltaHtml(curBestCmp, refBestCmp, cmpUseThroughput);
+        }
+
+        const dynThroughput = ds.elements / (algoBestVal * 1e6);
+
+        html += `<tr>
+          <td>
+            <button type="button" class="algo-btn ${isLeader ? 'accent-green' : ''}" data-algo-doc="${algo.algorithm}" title="Kliknij, aby zobaczyć szczegóły implementacji ${info.label}">
+              <span class="algo-dot" style="background:${info.color};"></span>
+              <span class="algo-name">#${idx + 1} ${info.label}</span>
+              ${info.complexity ? `<span class="complexity-tag">${info.complexity}</span>` : ''}
+              <span class="mem-fit-tag ${fitClass}" title="Zbiór roboczy ${info.auxDesc}">${fitLabel}</span>
+              <span class="info-icon">ⓘ</span>
+            </button>
+          </td>
+          ${cells}
+          <td class="accent-amber">${algoMaxSp.toFixed(2)}x</td>
+          <td class="${isLeader ? 'accent-green' : ''}">${dynThroughput.toFixed(2)}</td>
+          <td>${lossCell}</td>
+        </tr>`;
+      });
+
+      const tableEl = document.getElementById('resultsTable');
+      tableEl.innerHTML = html + '</tbody>';
+      tableEl.querySelectorAll('button[data-algo-doc]').forEach((btn) => {
+        btn.addEventListener('click', () => openDocsDrawer('algorithms', btn.dataset.algoDoc));
+      });
+    }
+
+    function copyResultsAsMarkdown() {
+      const ds = state.benchmarks[state.currentIndex];
+      if (!ds) return;
+      const rows = buildSortedTableRows(ds);
+      const cmpDs = state.compareIndex >= 0 ? state.benchmarks[state.compareIndex] : null;
+      const cmpUseThroughput = cmpDs && (ds.elements !== cmpDs.elements || state.metric === 'throughput_mln_s');
+
+      const globalBestTime = Math.min(...rows.map((r) => getAlgoBestStat(r).bestVal));
+      const threadNums = Array.from(
+        new Set(rows.flatMap((a) => a.runs.map((r) => r.threads)))
+      ).sort((a, b) => a - b);
+      const threadCols = threadNums.map((t) => `${t}T`);
+
+      const header = ['Algorytm', ...threadCols, 'Skalowanie S(p)', 'Max mln/s', 'Relacja do lidera'];
+      const sep = header.map((_, i) => (i === 0 ? ':---' : '---:'));
+
+      const cpuLine = (state.systemInfo && state.systemInfo.cpu_model)
+        ? ` | CPU: ${state.systemInfo.cpu_model}`
+        : '';
+      const cmpHeaderNote = cmpDs ? ` | ref: ${cmpDs.dataset}` : '';
+
+      const mdLines = [
+        `### Wyniki: \`${ds.dataset}\` (N = ${ds.elements.toLocaleString('pl-PL')}, tryb: ${state.tableStat}${cpuLine}${cmpHeaderNote})`,
+        '',
+        `| ${header.join(' | ')} |`,
+        `| ${sep.join(' | ')} |`
+      ];
+
+      rows.forEach((algo, idx) => {
+        const info = algoInfo(algo.algorithm, idx);
+        const { bestVal: algoBestVal } = getAlgoBestStat(algo);
+        const algoMaxSp = getAlgoMaxSpeedupStat(algo);
+        const cmpAlgo = cmpDs ? cmpDs.results.find((a) => a.algorithm === algo.algorithm) : null;
+        const isLeader = Math.abs(algoBestVal - globalBestTime) < 1e-11;
+        const ratio = globalBestTime > 0 ? algoBestVal / globalBestTime : 1;
+        const lossPct = (ratio - 1) * 100;
+
+        const cellVals = threadNums.map((tNum) => {
+          const run = algo.runs.find((r) => r.threads === tNum);
+          if (!run) return '—';
+          const val = getRunStatTime(run);
+          const isAlgoBest = Math.abs(val - algoBestVal) < 1e-11;
+          const fmt = formatTimeWithSd(val, run.std_dev_sec);
+
+          let subTxt = '';
+          if (cmpAlgo) {
+            const cmpRun = cmpAlgo.runs.find((r) => r.threads === run.threads);
+            if (cmpRun) {
+              const curCmpVal = cmpUseThroughput ? getRunStatThroughput(ds, run) : val;
+              const refCmpVal = cmpUseThroughput ? getRunStatThroughput(cmpDs, cmpRun) : getRunStatTime(cmpRun);
+              if (refCmpVal > 0) {
+                const pct = ((curCmpVal - refCmpVal) / refCmpVal) * 100;
+                const sign = pct > 0 ? '+' : '';
+                subTxt = ` (${sign}${pct.toFixed(1)}%)`;
+              }
+            }
+          } else if (state.tableStat === 'mean' && run.runs_count > 1 && fmt.sdStr) {
+            subTxt = ` (${fmt.sdStr})`;
+          }
+
+          return isAlgoBest ? `**${fmt.valStr} ★**${subTxt}` : `${fmt.valStr}${subTxt}`;
+        });
+
+        const dynThr = (ds.elements / (algoBestVal * 1e6)).toFixed(2);
+        const relStr = isLeader ? '**LIDER**' : `+${lossPct.toFixed(lossPct >= 100 ? 0 : 1)}% (${ratio.toFixed(1)}×)`;
+
+        mdLines.push(`| #${idx + 1} ${info.label} | ${cellVals.join(' | ')} | ${algoMaxSp.toFixed(2)}x | ${dynThr} | ${relStr} |`);
+      });
+
+      const mdText = mdLines.join('\n');
+      const btn = document.getElementById('copyMarkdownBtn');
+
+      const markCopied = () => {
+        btn.textContent = 'Skopiowano ✓';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = 'Kopiuj Markdown';
+          btn.classList.remove('copied');
+        }, 1800);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(mdText).then(markCopied).catch(() => {
+          prompt('Skopiuj tabelę Markdown:', mdText);
+        });
+      } else {
+        prompt('Skopiuj tabelę Markdown:', mdText);
+      }
+    }
+
+    document.getElementById('copyMarkdownBtn').addEventListener('click', copyResultsAsMarkdown);
+
+    /* =========================================================================
+     * TABELA PRZEGLĄDOWA Z FILTRAMI I SPÓJNĄ STATYSTYKĄ
+     * ========================================================================= */
+    function renderOverviewFilters() {
+      const profContainer = document.getElementById('overviewProfileFilters');
+      const tierContainer = document.getElementById('overviewTierFilters');
+
+      const presentProfiles = new Set();
+      const presentTiers = new Set();
+      state.benchmarks.forEach((ds) => {
+        const { profile, tierKey } = detectDatasetProfile(ds.dataset, ds.elements);
+        presentProfiles.add(profile.key);
+        presentTiers.add(tierKey);
+      });
+
+      const profButtons = [
+        { key: 'all', label: 'Wszystkie rozkłady' },
+        ...Object.values(DATASET_PROFILES)
+          .filter((p) => presentProfiles.has(p.key))
+          .map((p) => ({ key: p.key, label: p.shortLabel }))
+      ];
+
+      profContainer.innerHTML = `<span class="filter-label">Rozkład:</span>` +
+        profButtons.map((b) =>
+          `<button type="button" class="pill-toggle ${state.overviewProfileFilter === b.key ? 'active' : ''}" data-prof-filter="${b.key}">${b.label}</button>`
+        ).join('');
+
+      const tierButtons = [
+        { key: 'all', label: 'Wszystkie (L2/L3/RAM)' },
+        { key: 'l2', label: 'Cache L2' },
+        { key: 'l3', label: 'Cache L3' },
+        { key: 'ram', label: 'RAM' }
+      ].filter((b) => b.key === 'all' || presentTiers.has(b.key));
+
+      tierContainer.innerHTML = `<span class="filter-label">Pamięć:</span>` +
+        tierButtons.map((b) =>
+          `<button type="button" class="pill-toggle ${state.overviewTierFilter === b.key ? 'active' : ''}" data-tier-filter="${b.key}">${b.label}</button>`
+        ).join('');
+
+      profContainer.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.overviewProfileFilter = btn.dataset.profFilter;
+          renderOverviewTable();
+        });
+      });
+
+      tierContainer.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.overviewTierFilter = btn.dataset.tierFilter;
+          renderOverviewTable();
+        });
+      });
+    }
+
+    function renderOverviewTable() {
+      const card = document.getElementById('overviewCard');
+      if (state.benchmarks.length <= 1) {
+        card.style.display = 'none';
+        return;
+      }
+      card.style.display = 'block';
+      renderOverviewFilters();
+
+      const statSuffix = state.tableStat === 'median' ? ' (med.)' : state.tableStat === 'min' ? ' (min)' : ' (śr.)';
+      document.getElementById('overviewSubtitle').textContent =
+        `Ranking wyznaczony według wybranej statystyki${statSuffix} • Kliknij dowolny wiersz, aby przełączyć widok powyżej`;
+
+      let html = `<thead><tr>
+        <th>Zbiór danych</th>
+        <th>Charakterystyka</th>
+        <th>Elementy (N)</th>
+        <th>Lider (wariant)</th>
+        <th>Czas lidera${statSuffix}</th>
+        <th>Max mln/s</th>
+        <th>2. miejsce</th>
+        <th>Najwolniejszy</th>
+      </tr></thead><tbody>`;
+
+      let visibleCount = 0;
+
+      state.benchmarks.forEach((ds, idx) => {
+        const { profile, memoryTier, tierKey } = detectDatasetProfile(ds.dataset, ds.elements);
+        if (state.overviewProfileFilter !== 'all' && profile.key !== state.overviewProfileFilter) return;
+        if (state.overviewTierFilter !== 'all' && tierKey !== state.overviewTierFilter) return;
+
+        visibleCount++;
+        const ranked = ds.results
+          .map((algo) => ({ algo, ...getAlgoBestStat(algo) }))
+          .sort((a, b) => a.bestVal - b.bestVal);
+
+        const first = ranked[0];
+        const second = ranked[1];
+        const last = ranked[ranked.length - 1];
+
+        const firstInfo = algoInfo(first.algo.algorithm);
+        const secondInfo = second ? algoInfo(second.algo.algorithm) : null;
+        const lastInfo = algoInfo(last.algo.algorithm);
+
+        const secondDiff = second ? ((second.bestVal - first.bestVal) / first.bestVal) * 100 : 0;
+        const lastRatio = last.bestVal / first.bestVal;
+        const dynThroughput = ds.elements / (first.bestVal * 1e6);
+        const activeCls = idx === state.currentIndex ? 'summary-row active-ds' : 'summary-row';
+
+        html += `<tr class="${activeCls}" data-ds-idx="${idx}">
+          <td style="font-weight:600;">${ds.dataset}</td>
+          <td style="color:var(--muted);">${profile.shortLabel} • ${memoryTier}</td>
+          <td>${formatElementsShort(ds.elements)}</td>
+          <td class="accent-green" style="font-weight:700;">${firstInfo.label} (${first.bestRun.threads}T)</td>
+          <td class="accent-green">${formatSmartTime(first.bestVal)}</td>
+          <td class="accent-blue">${dynThroughput.toFixed(1)}</td>
+          <td>${secondInfo ? `${secondInfo.label} <span style="color:var(--muted);">(+${secondDiff.toFixed(0)}%)</span>` : '—'}</td>
+          <td class="accent-rose">${lastInfo.label} <span style="color:var(--muted);">(${lastRatio.toFixed(1)}×)</span></td>
+        </tr>`;
+      });
+
+      if (visibleCount === 0) {
+        html += `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:18px;">Brak zbiorów spełniających wybrane kryteria filtrowania.</td></tr>`;
+      }
+
+      const table = document.getElementById('overviewTable');
+      table.innerHTML = html + '</tbody>';
+      table.querySelectorAll('tr[data-ds-idx]').forEach((tr) => {
+        tr.addEventListener('click', () => {
+          selectDataset(Number(tr.dataset.dsIdx));
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+    }
+
+    function renderAll() {
+      const ds = state.benchmarks[state.currentIndex];
+      if (!ds) return;
+      populateCompareSelect();
+
+      const statTitleSuffix = state.tableStat === 'median' ? ' — mediana' : state.tableStat === 'min' ? ' — rekord min' : '';
+      document.getElementById('mainChartTitle').textContent =
+        state.metric === 'throughput_mln_s'
+          ? `Przepustowość według liczby wątków [mln elementów / s]${statTitleSuffix}`
+          : `Czas sortowania według liczby wątków${statTitleSuffix}`;
+      document.getElementById('prevDsBtn').disabled = state.currentIndex <= 0;
+      document.getElementById('nextDsBtn').disabled = state.currentIndex >= state.benchmarks.length - 1;
+      document.getElementById('datasetSelect').value = String(state.currentIndex);
+      document.getElementById('compareSelect').value = String(state.compareIndex);
+
+      renderHardwareBanner();
+      updateKpisAndContext(ds);
+      renderCharts(ds);
+      renderSizeScalingChart();
+      renderTable(ds);
+      renderOverviewTable();
+      syncStateToHash();
+    }
+
+    function selectDataset(idx) {
+      if (idx < 0 || idx >= state.benchmarks.length) return;
+      state.currentIndex = idx;
+      if (state.compareIndex === idx) {
+        state.compareIndex = -1;
+      }
+      const activeProf = detectDatasetProfile(
+        state.benchmarks[idx].dataset,
+        state.benchmarks[idx].elements
+      ).profile.key;
+      state.sizeProfile = activeProf;
+      const profSel = document.getElementById('sizeProfileSelect');
+      if (profSel) profSel.value = activeProf;
+
+      renderAll();
+    }
+
+    function setBenchmarks(payloadObj, restoreFromHash = false) {
+      const data = Array.isArray(payloadObj) ? payloadObj : (payloadObj.benchmarks || []);
+      if (!data || !data.length) return;
+      state.benchmarks = data;
+      state.systemInfo = Array.isArray(payloadObj) ? null : (payloadObj.system || null);
+      state.currentIndex = 0;
+      state.compareIndex = -1;
+      state.overviewProfileFilter = 'all';
+      state.overviewTierFilter = 'all';
+      legendSelection.main = {};
+      legendSelection.speedup = {};
+      legendSelection.efficiency = {};
+      legendSelection.size = {};
+
+      if (restoreFromHash) {
+        applyStateFromHash();
+      }
+
+      const sel = document.getElementById('datasetSelect');
+      sel.innerHTML = '';
+
+      data.forEach((b, idx) => {
+        const { profile } = detectDatasetProfile(b.dataset, b.elements);
+        const label = `${b.dataset} — ${profile.shortLabel} (${formatElementsShort(b.elements)})`;
+
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = label;
+        sel.appendChild(opt);
+      });
+
+      populateCompareSelect();
+      populateSizeScalingControls();
+      syncControlUiFromState();
+      renderAll();
+    }
+
+    document.getElementById('datasetSelect').addEventListener('change', (e) => {
+      selectDataset(Number(e.target.value));
+    });
+
+    document.getElementById('compareSelect').addEventListener('change', (e) => {
+      const val = Number(e.target.value);
+      state.compareIndex = (val === state.currentIndex) ? -1 : val;
+      renderAll();
+    });
+
+    document.getElementById('prevDsBtn').addEventListener('click', () => {
+      selectDataset(state.currentIndex - 1);
+    });
+
+    document.getElementById('nextDsBtn').addEventListener('click', () => {
+      selectDataset(state.currentIndex + 1);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDocsDrawer();
+        return;
+      }
+      if (document.getElementById('docsDrawer').classList.contains('open')) return;
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft') selectDataset(state.currentIndex - 1);
+      if (e.key === 'ArrowRight') selectDataset(state.currentIndex + 1);
+    });
+
+    document.getElementById('tableSort').addEventListener('change', (e) => {
+      state.tableSort = e.target.value;
+      renderTable(state.benchmarks[state.currentIndex]);
+      syncStateToHash();
+    });
+
+    document.querySelectorAll('#statToggle button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#statToggle button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.tableStat = btn.dataset.stat;
+        renderAll();
+      });
+    });
+
+    document.getElementById('sizeProfileSelect').addEventListener('change', (e) => {
+      state.sizeProfile = e.target.value;
+      renderSizeScalingChart();
+    });
+
+    document.getElementById('sizeThreadSelect').addEventListener('change', (e) => {
+      state.sizeThreads = e.target.value;
+      renderSizeScalingChart();
+    });
+
+    function setScale(newScale) {
+      state.scale = newScale;
+      document.querySelectorAll('#scaleToggle button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.scale === newScale);
+      });
+      renderAll();
+    }
+
+    function setSizeScale(newScale) {
+      state.sizeScale = newScale;
+      document.querySelectorAll('#sizeScaleToggle button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.sizescale === newScale);
+      });
+      renderSizeScalingChart();
+      syncStateToHash();
+    }
+
+    document.querySelectorAll('#scaleToggle button').forEach((btn) => {
+      btn.addEventListener('click', () => setScale(btn.dataset.scale));
+    });
+
+    document.querySelectorAll('#sizeScaleToggle button').forEach((btn) => {
+      btn.addEventListener('click', () => setSizeScale(btn.dataset.sizescale));
+    });
+
+    document.getElementById('logHintBadge').addEventListener('click', () => setScale('log'));
+    document.getElementById('sizeLogHintBadge').addEventListener('click', () => setSizeScale('log'));
+
+    document.querySelectorAll('#metricToggle button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#metricToggle button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.metric = btn.dataset.metric;
+        renderAll();
+      });
+    });
+
+    document.getElementById('idealLineToggle').addEventListener('click', (e) => {
+      state.showIdealSpeedup = !state.showIdealSpeedup;
+      e.currentTarget.classList.toggle('active', state.showIdealSpeedup);
+      renderCharts(state.benchmarks[state.currentIndex]);
+      syncStateToHash();
+    });
+
+    document.getElementById('sdBarsToggle').addEventListener('click', (e) => {
+      if (e.currentTarget.disabled) return;
+      state.showSdBars = !state.showSdBars;
+      e.currentTarget.classList.toggle('active', state.showSdBars);
+      renderCharts(state.benchmarks[state.currentIndex]);
+      syncStateToHash();
+    });
+
+    document.getElementById('resetLegendBtn').addEventListener('click', () => {
+      legendSelection.main = {};
+      if (state.benchmarks[state.currentIndex]) {
+        renderCharts(state.benchmarks[state.currentIndex]);
+      }
+    });
+
+    async function handleFile(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = file.name.toLowerCase().endsWith('.csv')
+          ? parseCsvBenchmarks(text)
+          : normalizeJsonPayload(JSON.parse(text));
+        setBenchmarks(parsed, false);
+      } catch (err) {
+        alert(`Błąd wczytywania pliku: ${err.message}`);
+      }
+    }
+
+    document.getElementById('fileInput').addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+    const dropOverlay = document.getElementById('dropOverlay');
+    window.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add('visible');
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (e.relatedTarget === null) dropOverlay.classList.remove('visible');
+    });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove('visible');
+      if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+    });
+
+    (async function init() {
+      if (window.location.protocol !== 'file:') {
+        for (const url of ['results.json', 'data/results.json']) {
+          try {
+            const resp = await fetch(url, { cache: 'no-store' });
+            if (resp.ok) {
+              setBenchmarks(normalizeJsonPayload(await resp.json()), true);
+              return;
+            }
+          } catch (_) {}
+        }
+      }
+      setBenchmarks(parseCsvBenchmarks(FALLBACK_CSV), true);
+    })();
+  </script>
+</body>
+</html>
